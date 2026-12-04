@@ -4,6 +4,7 @@ import http from 'node:http';
 import { WebSocketServer } from 'ws';
 import { createLiveSession } from './live/session.js';
 import { router } from './routes/index.js';
+import { logTelegramConfig } from './notify/telegram.js';
 
 const app = express();
 app.use(express.json());
@@ -32,6 +33,8 @@ wss.on('connection', async (client, req) => {
     client.close();
   }
 });
+
+logTelegramConfig();
 
 const PORT = process.env.PORT || 8080;
 server.listen(PORT, () => console.log(`Awaaz server on :${PORT}`));

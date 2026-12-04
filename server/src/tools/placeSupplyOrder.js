@@ -1,5 +1,6 @@
-import { orders, interactions } from '../db/index.js';
+import { orders, interactions, stores } from '../db/index.js';
 import { findSku } from './catalog.js';
+import { notifyOrderCreated } from '../notify/telegram.js';
 
 export async function placeSupplyOrder({ items, confirmed }, { storeId }) {
   if (!Array.isArray(items) || items.length === 0) {
@@ -26,6 +27,7 @@ export async function placeSupplyOrder({ items, confirmed }, { storeId }) {
   if (confirmed !== true) return { status: 'needs_confirmation', readback };
 
   const order = await orders.create({ storeId, items: resolvedItems });
+  notifyOrderCreated(order, await stores.get(storeId));
   await interactions.log({ storeId, query: readback, language: null, outcome: 'order', sources: [], latencyMs: null });
   return { status: 'created', order };
 }

@@ -5,11 +5,15 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
+    "predev": "node scripts/free-port.js",
     "dev": "node --watch server/src/index.js",
+    "prestart": "node scripts/free-port.js",
     "start": "node server/src/index.js",
     "dev:web": "npm run dev --prefix web",
     "ingest": "node scripts/ingest.js",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "tg:ids": "node scripts/telegram-chat-ids.js",
+    "tg:test": "node scripts/telegram-test.js"
   },
   "repository": {
     "type": "git",
