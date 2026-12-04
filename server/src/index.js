@@ -17,7 +17,9 @@ const wss = new WebSocketServer({ server, path: '/ws' });
 
 wss.on('connection', async (client, req) => {
   const send = (msg) => client.readyState === client.OPEN && client.send(JSON.stringify(msg));
-  const storeId = new URL(req.url, 'http://localhost').searchParams.get('storeId');
+  const params = new URL(req.url, 'http://localhost').searchParams;
+  const storeId = params.get('storeId');
+  const role = params.get('role');
 
   let live;
   client.on('message', (raw) => {
@@ -27,7 +29,7 @@ wss.on('connection', async (client, req) => {
   client.on('close', () => live?.close());
 
   try {
-    live = await createLiveSession({ onEvent: send, storeId });
+    live = await createLiveSession({ onEvent: send, storeId, role });
   } catch (err) {
     send({ type: 'error', message: err.message });
     client.close();

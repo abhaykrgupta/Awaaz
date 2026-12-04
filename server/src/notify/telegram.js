@@ -1,16 +1,15 @@
-const TEAM_CHAT_ENV = {
-  tech: 'TELEGRAM_CHAT_TECH',
-  supply: 'TELEGRAM_CHAT_SUPPLY',
-  design: 'TELEGRAM_CHAT_DESIGN',
-  training: 'TELEGRAM_CHAT_TRAINING',
-  software: 'TELEGRAM_CHAT_SOFTWARE',
-};
-
 const TIMEOUT_MS = 5000;
 
+// Any team name works: slugify it and look up TELEGRAM_CHAT_<SLUG>, falling back to
+// TELEGRAM_CHAT_DEFAULT. Covers both the fixed store-side teams (tech, supply, ...) and
+// arbitrary onboarding-tracker owner teams (Operations, Legal, IT, Projects, ...).
+function slugify(team) {
+  return team.toLowerCase().replace(/\s+/g, '');
+}
+
 function resolveChatId(team) {
-  const envName = TEAM_CHAT_ENV[team];
-  return (envName && process.env[envName]) || process.env.TELEGRAM_CHAT_DEFAULT;
+  const envName = `TELEGRAM_CHAT_${slugify(team).toUpperCase()}`;
+  return process.env[envName] || process.env.TELEGRAM_CHAT_DEFAULT;
 }
 
 // Returns a promise resolving to true/false so callers that care (e.g. the tg:test

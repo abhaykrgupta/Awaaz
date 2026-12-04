@@ -89,7 +89,7 @@ export const getTicketStatusDeclaration = {
   },
 };
 
-export const tools = [
+export const storeTools = [
   {
     functionDeclarations: [
       searchKnowledgeDeclaration,
@@ -98,4 +98,44 @@ export const tools = [
       getTicketStatusDeclaration,
     ],
   },
+];
+
+export const getOnboardingStatusDeclaration = {
+  name: 'get_onboarding_status',
+  description:
+    'Returns new-store onboarding progress. Pass storeId to check one store (completed steps, current blocking step, owner team, days pending). Omit storeId to list every store that has a blocking step, sorted most-overdue first.',
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      storeId: {
+        type: Type.STRING,
+        description: 'Store ID to check. Omit to list all stores that have a pending step.',
+      },
+    },
+  },
+};
+
+export const nudgeTeamDeclaration = {
+  name: 'nudge_team',
+  description:
+    'Sends a reminder to the team that owns a stuck onboarding step. Call first with confirmed left unset (or false) to get a readback; only call again with confirmed=true after the COO has clearly confirmed out loud.',
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      storeId: { type: Type.STRING, description: 'Store ID the stuck step belongs to.' },
+      step: {
+        type: Type.STRING,
+        description: 'The exact onboarding step name that is stuck, e.g. "board design".',
+      },
+      confirmed: {
+        type: Type.BOOLEAN,
+        description: 'Set to true only after the COO has verbally confirmed the readback.',
+      },
+    },
+    required: ['storeId', 'step'],
+  },
+};
+
+export const cooTools = [
+  { functionDeclarations: [getOnboardingStatusDeclaration, nudgeTeamDeclaration] },
 ];

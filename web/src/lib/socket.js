@@ -1,7 +1,10 @@
-export function connectSocket({ storeId, onStatusChange, onMessage }) {
+export function connectSocket({ storeId, role, onStatusChange, onMessage }) {
   const base = `${location.origin.replace(/^http/, 'ws')}/ws`;
-  const url = storeId ? `${base}?storeId=${encodeURIComponent(storeId)}` : base;
-  const ws = new WebSocket(url);
+  const params = new URLSearchParams();
+  if (storeId) params.set('storeId', storeId);
+  if (role) params.set('role', role);
+  const query = params.toString();
+  const ws = new WebSocket(query ? `${base}?${query}` : base);
 
   onStatusChange('connecting');
 

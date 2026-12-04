@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { stores, tickets, orders, interactions } from '../db/index.js';
 import { findSku } from '../tools/catalog.js';
 import { notifyTicketStatusChanged } from '../notify/telegram.js';
+import { listOnboardingRows } from '../tools/onboarding.js';
 
 const TEAMS = ['tech', 'supply', 'design', 'training', 'software'];
 const TICKET_STATUSES = ['open', 'assigned', 'resolved'];
@@ -133,4 +134,12 @@ router.post('/orders', async (req, res) => {
 
 router.get('/interactions', async (req, res) => {
   res.json(await interactions.list());
+});
+
+router.get('/onboarding', async (req, res) => {
+  try {
+    res.json(await listOnboardingRows());
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });

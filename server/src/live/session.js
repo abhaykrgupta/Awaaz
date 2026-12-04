@@ -1,19 +1,21 @@
 import { GoogleGenAI, Modality } from '@google/genai';
 import { buildSystemPrompt } from '../agent/prompt.js';
-import { tools } from '../agent/tools.js';
+import { storeTools, cooTools } from '../agent/tools.js';
 import { searchKnowledge } from '../kb/search.js';
 import { stores } from '../db/index.js';
 import { createTicket } from '../tools/createTicket.js';
 import { placeSupplyOrder } from '../tools/placeSupplyOrder.js';
 import { getTicketStatus } from '../tools/getTicketStatus.js';
+import { getOnboardingStatus, nudgeTeam } from '../tools/onboarding.js';
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
   httpOptions: { apiVersion: 'v1beta' },
 });
 
-export async function createLiveSession({ onEvent, storeId }) {
-  const store = storeId ? await stores.get(storeId) : null;
+export async function createLiveSession({ onEvent, storeId, role }) {
+  const isCoo = role === 'coo';
+  const store = !isCoo && storeId ? await stores.get(storeId) : null;
   const context = { storeId };
 
   let session;
@@ -23,8 +25,8 @@ export async function createLiveSession({ onEvent, storeId }) {
       responseModalities: [Modality.AUDIO],
       inputAudioTranscription: {},
       outputAudioTranscription: {},
-      systemInstruction: buildSystemPrompt(store),
-      tools,
+      systemInstruction: buildSystemPrompt({ role, store }),
+      tools: isCoo ? cooTools : storeTools,
     },
     callbacks: {
       onopen: () => onEvent({ type: 'ready' }),
@@ -88,6 +90,18 @@ async function runTool(call, onEvent, context) {
   if (call.name === 'get_ticket_status') {
     const result = await getTicketStatus(call.args ?? {}, context);
     onEvent({ type: 'action', kind: 'status', data: result.tickets });
+    return { id: call.id, name: call.name, response: { output: result } };
+  }
+
+  if (call.name === 'get_onboarding_status') {
+    const result = await getOnboardingStatus(call.args ?? {});
+    onEvent({ type: 'action', kind: 'onboarding', data: result });
+    return { id: call.id, name: call.name, response: { output: result } };
+  }
+
+  if (call.name === 'nudge_team') {
+    const result = await nudgeTeam(call.args ?? {});
+    if (result.status === 'sent') onEvent({ type: 'action', kind: 'nudge', data: result });
     return { id: call.id, name: call.name, response: { output: result } };
   }
 
