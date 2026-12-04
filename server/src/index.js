@@ -3,11 +3,13 @@ import express from 'express';
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
 import { createLiveSession } from './live/session.js';
+import { router } from './routes/index.js';
 
 const app = express();
 app.use(express.json());
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+app.use('/api', router);
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });

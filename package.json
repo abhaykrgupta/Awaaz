@@ -8,7 +8,8 @@
     "dev": "node --watch server/src/index.js",
     "start": "node server/src/index.js",
     "dev:web": "npm run dev --prefix web",
-    "ingest": "node scripts/ingest.js"
+    "ingest": "node scripts/ingest.js",
+    "seed": "node scripts/seed.js"
   },
   "repository": {
     "type": "git",
@@ -19,6 +20,7 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
     "@google/genai": "^3.7.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
