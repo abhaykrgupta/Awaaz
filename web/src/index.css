@@ -217,6 +217,33 @@ code {
   background: var(--bg);
 }
 
+.store-select {
+  font-size: 15px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-h);
+  max-width: 90%;
+}
+
+.bubble-actions {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.action-card {
+  font-size: 13px;
+  font-family: var(--mono);
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--text-h);
+}
+
 .debug-toggle {
   font-size: 14px;
   color: var(--text);

@@ -14,6 +14,8 @@ export default function Store() {
   const [latencyStats, setLatencyStats] = useState({ last: null, avg: null, count: 0 });
   const [debug, setDebug] = useState(false);
   const [log, setLog] = useState([]);
+  const [stores, setStores] = useState([]);
+  const [storeId, setStoreId] = useState('');
 
   const wsRef = useRef(null);
   const stopMicRef = useRef(null);
@@ -38,6 +40,15 @@ export default function Store() {
     const el = conversationViewRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages]);
+
+  useEffect(() => {
+    fetch('/api/stores')
+      .then((res) => res.json())
+      .then((list) => {
+        setStores(list);
+        if (list.length > 0) setStoreId(list[0].storeId);
+      });
+  }, []);
 
   const stopMic = () => {
     stopMicRef.current?.();
@@ -76,6 +87,7 @@ export default function Store() {
     if (msg.type === 'user_text') conversation.handleUserText(msg.text);
     if (msg.type === 'agent_text') conversation.handleAgentText(msg.text);
     if (msg.type === 'sources') conversation.recordSources(msg.items);
+    if (msg.type === 'action') conversation.recordAction({ kind: msg.kind, data: msg.data });
     if (msg.type === 'turn_complete') conversation.completeTurn();
 
     if (msg.type === 'audio') {
@@ -86,7 +98,7 @@ export default function Store() {
   };
 
   const handleConnect = () => {
-    wsRef.current = connectSocket({ onStatusChange: handleStatusChange, onMessage: handleMessage });
+    wsRef.current = connectSocket({ storeId, onStatusChange: handleStatusChange, onMessage: handleMessage });
   };
 
   const handleDisconnect = () => {
@@ -106,6 +118,19 @@ export default function Store() {
             : `last ${formatSeconds(latencyStats.last)} · avg ${formatSeconds(latencyStats.avg)}`}
         </div>
       </header>
+
+      <select
+        className="store-select"
+        value={storeId}
+        disabled={isConnected}
+        onChange={(e) => setStoreId(e.target.value)}
+      >
+        {stores.map((s) => (
+          <option key={s.storeId} value={s.storeId}>
+            {s.name} — {s.city} (ID {s.storeId})
+          </option>
+        ))}
+      </select>
 
       <button className="mic-button" onClick={isConnected ? handleDisconnect : handleConnect}>
         {isConnected ? 'Stop' : 'Start talking'}
@@ -134,6 +159,15 @@ export default function Store() {
                 ))}
               </div>
             )}
+            {m.role === 'agent' && m.actions?.length > 0 && (
+              <div className="bubble-actions">
+                {m.actions.map((a, i) => (
+                  <div key={i} className="action-card">
+                    {formatAction(a)}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -158,4 +192,22 @@ export default function Store() {
 
 function formatSeconds(ms) {
   return `${(ms / 1000).toFixed(2)} s`;
+}
+
+function formatAction({ kind, data }) {
+  if (kind === 'ticket') {
+    return `Ticket ${data.ticketId} · ${capitalize(data.team)} · ${data.priority} · ${data.status}`;
+  }
+  if (kind === 'order') {
+    return `Order ${data.orderId} · ${data.items.length} item${data.items.length === 1 ? '' : 's'}`;
+  }
+  if (kind === 'status') {
+    if (!data.length) return 'No open tickets';
+    return `${data.length} open ticket${data.length === 1 ? '' : 's'}: ${data.map((t) => t.ticketId).join(', ')}`;
+  }
+  return kind;
+}
+
+function capitalize(s) {
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
 }

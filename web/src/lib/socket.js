@@ -1,5 +1,6 @@
-export function connectSocket({ onStatusChange, onMessage }) {
-  const url = `${location.origin.replace(/^http/, 'ws')}/ws`;
+export function connectSocket({ storeId, onStatusChange, onMessage }) {
+  const base = `${location.origin.replace(/^http/, 'ws')}/ws`;
+  const url = storeId ? `${base}?storeId=${encodeURIComponent(storeId)}` : base;
   const ws = new WebSocket(url);
 
   onStatusChange('connecting');

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { stores, tickets, orders, interactions } from '../db/index.js';
+import { findSku } from '../tools/catalog.js';
 
 const TEAMS = ['tech', 'supply', 'design', 'training', 'software'];
 const TICKET_STATUSES = ['open', 'assigned', 'resolved'];
@@ -64,8 +65,66 @@ router.patch('/tickets/:id', async (req, res) => {
   res.json(updated);
 });
 
+router.post('/tickets', async (req, res) => {
+  const { storeId, team, category, summary, priority } = req.body ?? {};
+
+  if (!storeId || typeof storeId !== 'string') {
+    return res.status(400).json({ error: 'storeId is required' });
+  }
+  if (!(await stores.get(storeId))) {
+    return res.status(400).json({ error: `Unknown storeId: ${storeId}` });
+  }
+  if (!team || !TEAMS.includes(team)) {
+    return res.status(400).json({ error: `Invalid team: ${team}` });
+  }
+  if (!category || typeof category !== 'string') {
+    return res.status(400).json({ error: 'category is required' });
+  }
+  if (!summary || typeof summary !== 'string') {
+    return res.status(400).json({ error: 'summary is required' });
+  }
+  if (!priority || !PRIORITIES.includes(priority)) {
+    return res.status(400).json({ error: `Invalid priority: ${priority}` });
+  }
+
+  const ticket = await tickets.create({ storeId, team, category, summary, priority });
+  res.status(201).json(ticket);
+});
+
 router.get('/orders', async (req, res) => {
   res.json(await orders.list());
+});
+
+router.post('/orders', async (req, res) => {
+  const { storeId, items } = req.body ?? {};
+
+  if (!storeId || typeof storeId !== 'string') {
+    return res.status(400).json({ error: 'storeId is required' });
+  }
+  if (!(await stores.get(storeId))) {
+    return res.status(400).json({ error: `Unknown storeId: ${storeId}` });
+  }
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'items must be a non-empty array' });
+  }
+
+  const resolvedItems = [];
+  for (const item of items) {
+    const product = findSku(item?.sku);
+    if (!product) return res.status(400).json({ error: `Unknown SKU: ${item?.sku}` });
+    if (!Number.isFinite(item.qty) || item.qty <= 0) {
+      return res.status(400).json({ error: `Invalid quantity for ${item.sku}` });
+    }
+    if (item.qty > product.maxQtyPerOrder) {
+      return res.status(400).json({
+        error: `${product.name}: max ${product.maxQtyPerOrder} ${product.unit} per order, requested ${item.qty}`,
+      });
+    }
+    resolvedItems.push({ sku: product.sku, name: product.name, qty: item.qty });
+  }
+
+  const order = await orders.create({ storeId, items: resolvedItems });
+  res.status(201).json(order);
 });
 
 router.get('/interactions', async (req, res) => {

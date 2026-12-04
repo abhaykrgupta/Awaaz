@@ -46,10 +46,22 @@ export function createConversationTracker({ onChange }) {
     patchAgentMessage({ sources: items });
   }
 
+  function recordAction(action) {
+    if (currentAgentId === null) {
+      currentAgentId = nextId++;
+      messages = [...messages, { id: currentAgentId, role: 'agent', text: '', actions: [action] }];
+    } else {
+      messages = messages.map((m) =>
+        m.id === currentAgentId ? { ...m, actions: [...(m.actions ?? []), action] } : m,
+      );
+    }
+    notify();
+  }
+
   function completeTurn() {
     currentUserId = null;
     currentAgentId = null;
   }
 
-  return { handleUserText, handleAgentText, recordLatency, recordSources, completeTurn };
+  return { handleUserText, handleAgentText, recordLatency, recordSources, recordAction, completeTurn };
 }
