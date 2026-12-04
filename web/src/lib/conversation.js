@@ -28,14 +28,22 @@ export function createConversationTracker({ onChange }) {
     append('agent', text);
   }
 
-  function recordLatency(latencyMs) {
+  function patchAgentMessage(patch) {
     if (currentAgentId === null) {
       currentAgentId = nextId++;
-      messages = [...messages, { id: currentAgentId, role: 'agent', text: '', latencyMs }];
+      messages = [...messages, { id: currentAgentId, role: 'agent', text: '', ...patch }];
     } else {
-      messages = messages.map((m) => (m.id === currentAgentId ? { ...m, latencyMs } : m));
+      messages = messages.map((m) => (m.id === currentAgentId ? { ...m, ...patch } : m));
     }
     notify();
+  }
+
+  function recordLatency(latencyMs) {
+    patchAgentMessage({ latencyMs });
+  }
+
+  function recordSources(items) {
+    patchAgentMessage({ sources: items });
   }
 
   function completeTurn() {
@@ -43,5 +51,5 @@ export function createConversationTracker({ onChange }) {
     currentAgentId = null;
   }
 
-  return { handleUserText, handleAgentText, recordLatency, completeTurn };
+  return { handleUserText, handleAgentText, recordLatency, recordSources, completeTurn };
 }

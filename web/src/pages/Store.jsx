@@ -75,6 +75,7 @@ export default function Store() {
 
     if (msg.type === 'user_text') conversation.handleUserText(msg.text);
     if (msg.type === 'agent_text') conversation.handleAgentText(msg.text);
+    if (msg.type === 'sources') conversation.recordSources(msg.items);
     if (msg.type === 'turn_complete') conversation.completeTurn();
 
     if (msg.type === 'audio') {
@@ -122,6 +123,16 @@ export default function Store() {
             <p>{m.text}</p>
             {m.role === 'agent' && m.latencyMs !== undefined && (
               <span className="bubble-latency">{formatSeconds(m.latencyMs)}</span>
+            )}
+            {m.role === 'agent' && m.sources?.length > 0 && (
+              <div className="bubble-sources">
+                {m.sources.map((s, i) => (
+                  <span key={i} className="source-chip">
+                    {s.title}
+                    {s.page ? `, page ${s.page}` : ''}
+                  </span>
+                ))}
+              </div>
             )}
           </div>
         ))}
