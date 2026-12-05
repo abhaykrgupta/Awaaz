@@ -23,8 +23,15 @@ wss.on('connection', async (client, req) => {
 
   let live;
   client.on('message', (raw) => {
-    const msg = JSON.parse(raw);
+    let msg;
+    try {
+      msg = JSON.parse(raw);
+    } catch (err) {
+      console.error('[ws] received malformed message:', err.message);
+      return;
+    }
     if (msg.type === 'audio') live?.sendAudio(msg.data);
+    if (msg.type === 'latency') live?.recordLatency(msg.ms);
   });
   client.on('close', () => live?.close());
 

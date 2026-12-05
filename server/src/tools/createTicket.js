@@ -5,7 +5,8 @@ const TEAMS = ['tech', 'supply', 'design', 'training', 'software'];
 const PRIORITIES = ['low', 'medium', 'high'];
 const DUPLICATE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-export async function createTicket({ team, category, summary, priority, confirmed }, { storeId }) {
+export async function createTicket({ team, category, summary, priority, confirmed }, context) {
+  const { storeId } = context;
   if (!TEAMS.includes(team)) return { status: 'rejected', reason: `Unknown team: ${team}` };
   if (!PRIORITIES.includes(priority)) return { status: 'rejected', reason: `Unknown priority: ${priority}` };
 
@@ -20,6 +21,13 @@ export async function createTicket({ team, category, summary, priority, confirme
 
   const ticket = await tickets.create({ storeId, team, category, summary, priority });
   notifyTicketCreated(ticket, await stores.get(storeId));
-  await interactions.log({ storeId, query: summary, language: null, outcome: 'ticket', sources: [], latencyMs: null });
+  await interactions.log({
+    storeId,
+    query: summary,
+    language: null,
+    outcome: 'ticket',
+    sources: [],
+    latencyMs: context.consumeLatency(),
+  });
   return { status: 'created', ticket };
 }

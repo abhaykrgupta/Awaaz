@@ -1,4 +1,4 @@
-export const CATALOG = [
+const CATALOG = [
   { sku: 'DET-20L', name: 'Standard Detergent 20L', unit: 'drum', maxQtyPerOrder: 5 },
   { sku: 'BLC-10L', name: 'Bleach 10L', unit: 'drum', maxQtyPerOrder: 3 },
   { sku: 'SFT-20L', name: 'Fabric Softener 20L', unit: 'drum', maxQtyPerOrder: 5 },

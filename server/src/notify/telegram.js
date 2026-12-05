@@ -102,6 +102,17 @@ export function notifyOrderCreated(order, store) {
   sendTeamMessage('supply', text);
 }
 
+export function notifyCallbackRequested(ticket, store, reason) {
+  const text = [
+    `📞 Callback needed · ${capitalize(ticket.priority)}`,
+    storeLine(store),
+    `Team: ${capitalize(ticket.team)} · Reason: ${prettify(reason)}`,
+    `Issue: ${ticket.summary}`,
+    `Raised by voice via Awaaz`,
+  ].join('\n');
+  sendTeamMessage(ticket.team, text);
+}
+
 export function notifyTicketStatusChanged(ticket, store) {
   const text = `🔔 Ticket ${ticket.ticketId} (${store?.name ?? ticket.storeId}) is now ${ticket.status}.`;
   sendTeamMessage(ticket.team, text);

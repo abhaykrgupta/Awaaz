@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { stores, tickets, orders } from '../server/src/db/index.js';
-import { seedStores, buildSeedTickets, buildSeedOrders } from '../server/src/db/seed-data.js';
+import { seedStores, buildSeedTickets, buildSeedOrders } from '../server/src/db/seedData.js';
 
 async function main() {
   if (process.env.DB_DRIVER !== 'firestore') {

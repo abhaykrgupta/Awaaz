@@ -8,15 +8,15 @@ async function main() {
   }
 
   const res = await fetch(`https://api.telegram.org/bot${token}/getUpdates`);
-  const data = await res.json();
+  const payload = await res.json();
 
-  if (!data.ok) {
-    console.error('Telegram API error:', JSON.stringify(data));
+  if (!payload.ok) {
+    console.error('Telegram API error:', JSON.stringify(payload));
     process.exit(1);
   }
 
   const seen = new Map();
-  for (const update of data.result) {
+  for (const update of payload.result) {
     const chat = update.message?.chat ?? update.channel_post?.chat ?? update.my_chat_member?.chat;
     if (!chat) continue;
     seen.set(chat.id, chat.title ?? chat.username ?? chat.first_name ?? '(unknown)');

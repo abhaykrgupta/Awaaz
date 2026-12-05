@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { connectSocket, disconnectSocket, sendAudioChunk } from '../lib/socket';
+import { connectSocket, disconnectSocket, sendAudioChunk, sendLatency } from '../lib/socket';
 import { startMicCapture, createPlaybackQueue } from '../lib/audio';
 import { createLatencyTracker } from '../lib/latency';
 import { createConversationTracker } from '../lib/conversation';
+import { formatSeconds } from '../lib/format';
+import RolePicker from '../components/RolePicker';
+import StorePicker from '../components/StorePicker';
+import MicButton from '../components/MicButton';
+import ConversationView from '../components/ConversationView';
+import DebugPanel from '../components/DebugPanel';
 
 const MAX_LOG_ENTRIES = 50;
 
@@ -28,6 +34,7 @@ export default function Store() {
     createLatencyTracker({
       onLatency: (ms) => {
         conversation.recordLatency(ms);
+        sendLatency(wsRef.current, ms);
         setLatencyStats((prev) => {
           const count = prev.count + 1;
           const avg = (prev.avg ?? 0) * (prev.count / count) + ms / count;
@@ -125,29 +132,13 @@ export default function Store() {
         </div>
       </header>
 
-      <select className="store-select" value={role} disabled={isConnected} onChange={(e) => setRole(e.target.value)}>
-        <option value="store">Store staff</option>
-        <option value="coo">COO</option>
-      </select>
+      <RolePicker role={role} disabled={isConnected} onChange={setRole} />
 
       {role === 'store' && (
-        <select
-          className="store-select"
-          value={storeId}
-          disabled={isConnected}
-          onChange={(e) => setStoreId(e.target.value)}
-        >
-          {stores.map((s) => (
-            <option key={s.storeId} value={s.storeId}>
-              {s.name} — {s.city} (ID {s.storeId})
-            </option>
-          ))}
-        </select>
+        <StorePicker stores={stores} storeId={storeId} disabled={isConnected} onChange={setStoreId} />
       )}
 
-      <button className="mic-button" onClick={isConnected ? handleDisconnect : handleConnect}>
-        {isConnected ? 'Stop' : 'Start talking'}
-      </button>
+      <MicButton isConnected={isConnected} onClick={isConnected ? handleDisconnect : handleConnect} />
 
       <p className="status-line">
         {status}
@@ -155,109 +146,9 @@ export default function Store() {
         {micOn ? ' · mic: on' : ''}
       </p>
 
-      <div className="conversation" ref={conversationViewRef}>
-        {messages.map((m) => (
-          <div key={m.id} className={`bubble ${m.role}`}>
-            <p>{m.text}</p>
-            {m.role === 'agent' && m.latencyMs !== undefined && (
-              <span className="bubble-latency">{formatSeconds(m.latencyMs)}</span>
-            )}
-            {m.role === 'agent' && m.sources?.length > 0 && (
-              <div className="bubble-sources">
-                {m.sources.map((s, i) => (
-                  <span key={i} className="source-chip">
-                    {s.title}
-                    {s.page ? `, page ${s.page}` : ''}
-                  </span>
-                ))}
-              </div>
-            )}
-            {m.role === 'agent' && m.actions?.length > 0 && (
-              <div className="bubble-actions">
-                {m.actions.map((a, i) => (
-                  <div key={i} className="action-card">
-                    {formatAction(a)}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+      <ConversationView messages={messages} containerRef={conversationViewRef} />
 
-      <label className="debug-toggle">
-        <input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} />
-        Debug
-      </label>
-
-      {debug && (
-        <ul className="debug-log">
-          {log.map((entry, i) => (
-            <li key={i}>
-              [{entry.time}] {entry.type}
-            </li>
-          ))}
-        </ul>
-      )}
+      <DebugPanel debug={debug} onToggle={setDebug} log={log} />
     </main>
   );
-}
-
-function formatSeconds(ms) {
-  return `${(ms / 1000).toFixed(2)} s`;
-}
-
-function formatAction({ kind, data }) {
-  if (kind === 'ticket') {
-    return `Ticket ${data.ticketId} · ${capitalize(data.team)} · ${data.priority} · ${data.status}`;
-  }
-  if (kind === 'order') {
-    return `Order ${data.orderId} · ${data.items.length} item${data.items.length === 1 ? '' : 's'}`;
-  }
-  if (kind === 'status') {
-    if (!data.length) return 'No open tickets';
-    return `${data.length} open ticket${data.length === 1 ? '' : 's'}: ${data.map((t) => t.ticketId).join(', ')}`;
-  }
-  if (kind === 'onboarding') {
-    if (data.status === 'not_found') {
-      const known = data.knownStoreIds?.length ? ` Known store IDs: ${data.knownStoreIds.join(', ')}.` : '';
-      return `Store ${data.storeId} not found in onboarding tracker.${known}`;
-    }
-    if (data.status === 'error') return `Onboarding status unavailable: ${data.reason}`;
-    if (data.stores) {
-      if (!data.stores.length) return 'No stores with a pending onboarding step';
-      return data.stores.map(formatOnboardingSummary).join(' · ');
-    }
-    if (!data.blockingStep) return `${data.storeName || data.storeId}: onboarding complete`;
-
-    const headline = formatOnboardingSummary(data);
-    const pendingList = [...(data.inProgress ?? []), ...(data.pending ?? [])];
-    if (!pendingList.length) return headline;
-    return `${headline}\nPending: ${pendingList.map(formatStepEntry).join(', ')}`;
-  }
-  if (kind === 'nudge') {
-    return `Nudge sent to ${data.ownerTeam ? capitalize(data.ownerTeam) : 'team'}`;
-  }
-  return kind;
-}
-
-// Only includes parts that actually have a value, so a partially-filled record never
-// renders "undefined" or "null" text.
-function formatOnboardingSummary(s) {
-  const parts = [s.storeName || s.storeId];
-  if (s.blockingStep) parts.push(`blocking: '${s.blockingStep}'`);
-  if (s.ownerTeam) parts.push(capitalize(s.ownerTeam));
-  if (s.daysPending != null) parts.push(`${s.daysPending}d pending`);
-  return parts.join(' · ');
-}
-
-function formatStepEntry(e) {
-  const bits = [e.ownerTeam ? capitalize(e.ownerTeam) : null, e.daysPending != null ? `${e.daysPending}d` : null].filter(
-    Boolean,
-  );
-  return bits.length ? `${e.step} (${bits.join(', ')})` : e.step;
-}
-
-function capitalize(s) {
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
 }

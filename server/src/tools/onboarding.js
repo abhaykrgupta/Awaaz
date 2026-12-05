@@ -165,7 +165,7 @@ function groupSteps(rows) {
   };
 }
 
-export async function getOnboardingStatus({ storeId } = {}) {
+export async function getOnboardingStatus({ storeId }) {
   let rows;
   try {
     rows = await loadOnboardingRows();
@@ -219,7 +219,7 @@ export async function getOnboardingStatus({ storeId } = {}) {
   return { status: 'ok', stores: list };
 }
 
-export async function nudgeTeam({ storeId, step, confirmed }) {
+export async function nudgeTeam({ storeId, step, confirmed }, context) {
   let rows;
   try {
     rows = await loadOnboardingRows();
@@ -240,7 +240,14 @@ export async function nudgeTeam({ storeId, step, confirmed }) {
 
   const text = `⏰ Reminder from COO: Store ${targetId} (${row.storeName}, ${row.city}) — '${step}' pending ${row.daysPending} ${dayWord}. Please update.`;
   sendTeamMessage(row.ownerTeam, text);
-  await interactions.log({ storeId: targetId, query: readback, language: null, outcome: 'nudge', sources: [], latencyMs: null });
+  await interactions.log({
+    storeId: targetId,
+    query: readback,
+    language: null,
+    outcome: 'nudge',
+    sources: [],
+    latencyMs: context.consumeLatency(),
+  });
 
   return { status: 'sent', storeId: targetId, step, ownerTeam: row.ownerTeam, daysPending: row.daysPending };
 }

@@ -1,4 +1,4 @@
-import { seedStores, buildSeedTickets, buildSeedOrders } from './seed-data.js';
+import { seedStores, buildSeedTickets, buildSeedOrders } from './seedData.js';
 
 const storesById = new Map();
 const ticketsList = [];

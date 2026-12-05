@@ -33,3 +33,9 @@ export function sendAudioChunk(ws, base64) {
     ws.send(JSON.stringify({ type: 'audio', data: base64 }));
   }
 }
+
+export function sendLatency(ws, ms) {
+  if (ws?.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'latency', ms }));
+  }
+}

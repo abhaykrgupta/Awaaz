@@ -2,11 +2,13 @@ import { GoogleGenAI, Modality } from '@google/genai';
 import { buildSystemPrompt } from '../agent/prompt.js';
 import { storeTools, cooTools } from '../agent/tools.js';
 import { searchKnowledge } from '../kb/search.js';
-import { stores } from '../db/index.js';
+import { stores, interactions } from '../db/index.js';
 import { createTicket } from '../tools/createTicket.js';
 import { placeSupplyOrder } from '../tools/placeSupplyOrder.js';
 import { getTicketStatus } from '../tools/getTicketStatus.js';
 import { getOnboardingStatus, nudgeTeam } from '../tools/onboarding.js';
+import { logOutcome } from '../tools/logOutcome.js';
+import { requestHumanCallback } from '../tools/requestHumanCallback.js';
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
@@ -16,7 +18,21 @@ const ai = new GoogleGenAI({
 export async function createLiveSession({ onEvent, storeId, role }) {
   const isCoo = role === 'coo';
   const store = !isCoo && storeId ? await stores.get(storeId) : null;
-  const context = { storeId };
+
+  // Per-session fallback tracking: if search_knowledge was ever called but no outcome
+  // (self_served/ticket/order/handoff/nudge) was logged by the time the session closes,
+  // we log one 'unresolved' interaction as a safety net. Latencies accumulate per-interaction
+  // and reset once consumed, so each logged interaction gets the average of its own turns.
+  const sessionState = { hadSearch: false, loggedOutcome: false, lastSearchQuery: '', latencies: [] };
+
+  function consumeLatency() {
+    if (sessionState.latencies.length === 0) return null;
+    const avg = sessionState.latencies.reduce((a, b) => a + b, 0) / sessionState.latencies.length;
+    sessionState.latencies = [];
+    return Math.round(avg);
+  }
+
+  const context = { storeId, consumeLatency };
 
   let session;
   session = await ai.live.connect({
@@ -30,7 +46,7 @@ export async function createLiveSession({ onEvent, storeId, role }) {
     },
     callbacks: {
       onopen: () => onEvent({ type: 'ready' }),
-      onmessage: (msg) => handleMessage(msg, session, onEvent, context),
+      onmessage: (msg) => handleMessage(msg, session, onEvent, context, sessionState),
       onerror: (e) => onEvent({ type: 'error', message: e.message }),
       onclose: (e) => onEvent({ type: 'closed', reason: e.reason }),
     },
@@ -39,11 +55,28 @@ export async function createLiveSession({ onEvent, storeId, role }) {
   return {
     sendAudio: (base64) =>
       session.sendRealtimeInput({ audio: { data: base64, mimeType: 'audio/pcm;rate=16000' } }),
-    close: () => session.close(),
+    recordLatency: (ms) => sessionState.latencies.push(ms),
+    close: async () => {
+      try {
+        if (sessionState.hadSearch && !sessionState.loggedOutcome) {
+          await interactions.log({
+            storeId,
+            query: sessionState.lastSearchQuery,
+            language: null,
+            outcome: 'unresolved',
+            sources: [],
+            latencyMs: consumeLatency(),
+          });
+        }
+      } catch (err) {
+        console.error('[session] fallback unresolved logging failed:', err.message);
+      }
+      session.close();
+    },
   };
 }
 
-function handleMessage(msg, session, onEvent, context) {
+function handleMessage(msg, session, onEvent, context, sessionState) {
   const sc = msg.serverContent;
   if (sc) {
     if (sc.interrupted) onEvent({ type: 'interrupted' });
@@ -56,54 +89,99 @@ function handleMessage(msg, session, onEvent, context) {
     if (sc.turnComplete) onEvent({ type: 'turn_complete' });
   }
 
-  if (msg.toolCall) handleToolCall(msg.toolCall, session, onEvent, context);
+  if (msg.toolCall) {
+    handleToolCall(msg.toolCall, session, onEvent, context, sessionState).catch((err) => {
+      console.error('[session] tool call handling failed:', err.message);
+      onEvent({ type: 'error', message: 'Something went wrong handling that request.' });
+    });
+  }
 }
 
-async function handleToolCall(toolCall, session, onEvent, context) {
+async function handleToolCall(toolCall, session, onEvent, context, sessionState) {
   const functionResponses = await Promise.all(
-    (toolCall.functionCalls ?? []).map((call) => runTool(call, onEvent, context)),
+    (toolCall.functionCalls ?? []).map((call) => runTool(call, onEvent, context, sessionState)),
   );
   session.sendToolResponse({ functionResponses });
 }
 
-async function runTool(call, onEvent, context) {
+// Each handler receives (args, context, sessionState, onEvent) and returns the tool's result
+// object. runTool wraps that uniformly into the {id, name, response} shape Gemini expects.
+const TOOL_HANDLERS = {
+  search_knowledge: handleSearchKnowledge,
+  create_ticket: handleCreateTicket,
+  place_supply_order: handlePlaceSupplyOrder,
+  get_ticket_status: handleGetTicketStatus,
+  log_outcome: handleLogOutcome,
+  request_human_callback: handleRequestHumanCallback,
+  get_onboarding_status: handleGetOnboardingStatus,
+  nudge_team: handleNudgeTeam,
+};
+
+async function runTool(call, onEvent, context, sessionState) {
   onEvent({ type: 'tool_call', name: call.name, args: call.args });
 
-  if (call.name === 'search_knowledge') {
-    const results = await searchKnowledge(call.args?.query ?? '');
-    onEvent({ type: 'sources', items: results.map(({ title, page }) => ({ title, page })) });
-    return { id: call.id, name: call.name, response: { output: results } };
+  const handler = TOOL_HANDLERS[call.name];
+  if (!handler) {
+    return { id: call.id, name: call.name, response: { error: `Unknown tool: ${call.name}` } };
   }
 
-  if (call.name === 'create_ticket') {
-    const result = await createTicket(call.args ?? {}, context);
-    if (result.status === 'created') onEvent({ type: 'action', kind: 'ticket', data: result.ticket });
-    return { id: call.id, name: call.name, response: { output: result } };
-  }
+  const result = await handler(call.args ?? {}, context, sessionState, onEvent);
+  return { id: call.id, name: call.name, response: { output: result } };
+}
 
-  if (call.name === 'place_supply_order') {
-    const result = await placeSupplyOrder(call.args ?? {}, context);
-    if (result.status === 'created') onEvent({ type: 'action', kind: 'order', data: result.order });
-    return { id: call.id, name: call.name, response: { output: result } };
-  }
+async function handleSearchKnowledge(args, context, sessionState, onEvent) {
+  sessionState.hadSearch = true;
+  sessionState.lastSearchQuery = args.query ?? '';
+  const results = await searchKnowledge(args.query ?? '');
+  onEvent({ type: 'sources', items: results.map(({ title, page }) => ({ title, page })) });
+  return results;
+}
 
-  if (call.name === 'get_ticket_status') {
-    const result = await getTicketStatus(call.args ?? {}, context);
-    onEvent({ type: 'action', kind: 'status', data: result.tickets });
-    return { id: call.id, name: call.name, response: { output: result } };
-  }
+async function handleCreateTicket(args, context, sessionState, onEvent) {
+  const result = await createTicket(args, context);
+  if (result.status === 'created' || result.status === 'duplicate') sessionState.loggedOutcome = true;
+  if (result.status === 'created') onEvent({ type: 'action', kind: 'ticket', data: result.ticket });
+  return result;
+}
 
-  if (call.name === 'get_onboarding_status') {
-    const result = await getOnboardingStatus(call.args ?? {});
-    onEvent({ type: 'action', kind: 'onboarding', data: result });
-    return { id: call.id, name: call.name, response: { output: result } };
+async function handlePlaceSupplyOrder(args, context, sessionState, onEvent) {
+  const result = await placeSupplyOrder(args, context);
+  if (result.status === 'created') {
+    sessionState.loggedOutcome = true;
+    onEvent({ type: 'action', kind: 'order', data: result.order });
   }
+  return result;
+}
 
-  if (call.name === 'nudge_team') {
-    const result = await nudgeTeam(call.args ?? {});
-    if (result.status === 'sent') onEvent({ type: 'action', kind: 'nudge', data: result });
-    return { id: call.id, name: call.name, response: { output: result } };
+async function handleGetTicketStatus(args, context, sessionState, onEvent) {
+  const result = await getTicketStatus(args, context);
+  onEvent({ type: 'action', kind: 'status', data: result.tickets });
+  return result;
+}
+
+async function handleLogOutcome(args, context, sessionState) {
+  const result = await logOutcome(args, context);
+  if (result.status === 'logged') sessionState.loggedOutcome = true;
+  return result;
+}
+
+async function handleRequestHumanCallback(args, context, sessionState, onEvent) {
+  const result = await requestHumanCallback(args, context);
+  if (result.status === 'created') {
+    sessionState.loggedOutcome = true;
+    onEvent({ type: 'action', kind: 'callback', data: result.ticket });
   }
+  return result;
+}
 
-  return { id: call.id, name: call.name, response: { error: `Unknown tool: ${call.name}` } };
+async function handleGetOnboardingStatus(args, context, sessionState, onEvent) {
+  const result = await getOnboardingStatus(args);
+  onEvent({ type: 'action', kind: 'onboarding', data: result });
+  return result;
+}
+
+async function handleNudgeTeam(args, context, sessionState, onEvent) {
+  const result = await nudgeTeam(args, context);
+  if (result.status === 'sent') onEvent({ type: 'action', kind: 'nudge', data: result });
+  return result;
 }

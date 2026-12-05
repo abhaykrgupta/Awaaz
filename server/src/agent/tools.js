@@ -89,6 +89,61 @@ export const getTicketStatusDeclaration = {
   },
 };
 
+export const logOutcomeDeclaration = {
+  name: 'log_outcome',
+  description:
+    'Logs whether the knowledge-base answer actually solved the user\'s issue. Call this right after asking "Isse theek hua?" (did that fix it?) and getting a yes/no answer — self_served if it worked, unresolved if it did not.',
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      outcome: {
+        type: Type.STRING,
+        description: 'self_served if the fix worked, unresolved if it did not.',
+        enum: ['self_served', 'unresolved'],
+      },
+      query_summary: {
+        type: Type.STRING,
+        description: 'Short English summary of what the user asked about.',
+      },
+      language: {
+        type: Type.STRING,
+        description: 'Language the user spoke, e.g. hindi, hinglish, or english.',
+      },
+    },
+    required: ['outcome', 'query_summary'],
+  },
+};
+
+export const requestHumanCallbackDeclaration = {
+  name: 'request_human_callback',
+  description:
+    'Escalates to a human: creates a high-priority ticket with handoff=true and immediately notifies HQ. Use for a safety hazard, an angry/frustrated user, a policy question you must not answer yourself (refunds, compensation, discounts, franchise agreement), or when search_knowledge found nothing relevant twice for the same issue. For reason="safety" you must call this immediately with confirmed=true and no confirmation step — for every other reason, call it first with confirmed left unset (or false) to get a readback, and only call again with confirmed=true after the user clearly confirms out loud.',
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      reason: {
+        type: Type.STRING,
+        description: 'Why this needs a human.',
+        enum: ['angry', 'policy', 'safety', 'unsure'],
+      },
+      team: {
+        type: Type.STRING,
+        description: 'The team this topic relates to.',
+        enum: ['tech', 'supply', 'design', 'training', 'software'],
+      },
+      summary: {
+        type: Type.STRING,
+        description: 'One or two sentence summary of the situation, in English.',
+      },
+      confirmed: {
+        type: Type.BOOLEAN,
+        description: 'Set to true after the user confirms (or immediately for reason="safety").',
+      },
+    },
+    required: ['reason', 'team', 'summary'],
+  },
+};
+
 export const storeTools = [
   {
     functionDeclarations: [
@@ -96,6 +151,8 @@ export const storeTools = [
       createTicketDeclaration,
       placeSupplyOrderDeclaration,
       getTicketStatusDeclaration,
+      logOutcomeDeclaration,
+      requestHumanCallbackDeclaration,
     ],
   },
 ];
