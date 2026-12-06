@@ -10,6 +10,7 @@
     "prestart": "node scripts/free-port.js",
     "start": "node server/src/index.js",
     "dev:web": "npm run dev --prefix web",
+    "build": "npm run build --prefix web",
     "ingest": "node scripts/ingest.js",
     "seed": "node scripts/seed.js",
     "tg:ids": "node scripts/telegram-chat-ids.js",

@@ -1,0 +1,7 @@
+storeId,storeName,city,step,ownerTeam,status,pendingSince,notes
+212,Clean & Press - Indiranagar,Bangalore,board design,Design,in_progress,2026-11-20,Sample fallback data
+212,Clean & Press - Indiranagar,Bangalore,POS setup,Software,done,2026-11-10,
+87,Fresh Fold Laundromat,Pune,staff training,Training,pending,2026-11-28,
+340,SparkleWash Express,Hyderabad,signage installation,Design,pending,2026-11-15,
+460,QuickDry Laundry Hub,Jaipur,chemical stock,Supply,in_progress,2026-11-30,
+501,Awaaz Laundromat - Andheri,Mumbai,board design,Design,pending,2026-12-01,

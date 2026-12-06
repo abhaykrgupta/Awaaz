@@ -1,4 +1,5 @@
-import { GoogleGenAI, Modality } from '@google/genai';
+import { Modality } from '@google/genai';
+import { createGenAIClient } from '../genaiClient.js';
 import { buildSystemPrompt } from '../agent/prompt.js';
 import { storeTools, cooTools } from '../agent/tools.js';
 import { searchKnowledge } from '../kb/search.js';
@@ -15,10 +16,7 @@ import { getCatalog } from '../tools/getCatalog.js';
 import { updateOrderDraft } from '../tools/updateOrderDraft.js';
 import { getOrderDraft } from '../tools/getOrderDraft.js';
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: { apiVersion: 'v1beta' },
-});
+const ai = createGenAIClient({ httpOptions: { apiVersion: 'v1beta' } });
 
 // Summarizes anything left over from before this connection (an unplaced draft, recent
 // interactions) so a fresh session continues naturally instead of asking the user to repeat

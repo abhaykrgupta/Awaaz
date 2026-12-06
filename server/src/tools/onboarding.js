@@ -1,10 +1,23 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { interactions } from '../db/index.js';
 import { sendTeamMessage } from '../notify/telegram.js';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SAMPLE_CSV_PATH = path.join(__dirname, 'sample-onboarding.csv');
+
 const CACHE_MS = 60_000;
 
-let cache = null;
-let cacheAt = 0;
+// Short-lived cache of raw rows (no daysPending baked in — that's derived fresh on every
+// read so a long-lived fallback copy below never reports stale ages).
+let rawCache = null;
+// The last successfully fetched rows, kept indefinitely — if the sheet is briefly
+// unreachable, we'd rather serve slightly-stale real data than nothing.
+let lastGoodRawRows = null;
+// Only used if the sheet has never been reachable at all (e.g. misconfigured in a fresh
+// deploy), loaded once and cached.
+let sampleRawRows = null;
 
 const HEADER_MAP = {
   storeid: 'storeId',
@@ -119,9 +132,11 @@ function daysSince(date) {
   return Math.max(0, Math.floor((Date.now() - date.getTime()) / (24 * 60 * 60 * 1000)));
 }
 
-async function loadOnboardingRows() {
-  if (cache && Date.now() - cacheAt < CACHE_MS) return cache;
+function withDaysPending(rows) {
+  return rows.map((r) => ({ ...r, daysPending: daysSince(parsePendingDate(r.pendingSince)) }));
+}
 
+async function fetchRawRows() {
   const sheetId = process.env.ONBOARDING_SHEET_ID;
   if (!sheetId) throw new Error('ONBOARDING_SHEET_ID is not set');
   const gid = process.env.ONBOARDING_SHEET_GID || '0';
@@ -130,13 +145,30 @@ async function loadOnboardingRows() {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch onboarding sheet: ${res.status}`);
   const text = await res.text();
+  return rowsToObjects(parseCsv(text));
+}
 
-  cache = rowsToObjects(parseCsv(text)).map((r) => ({
-    ...r,
-    daysPending: daysSince(parsePendingDate(r.pendingSince)),
-  }));
-  cacheAt = Date.now();
-  return cache;
+function loadSampleRawRows() {
+  if (!sampleRawRows) sampleRawRows = rowsToObjects(parseCsv(readFileSync(SAMPLE_CSV_PATH, 'utf-8')));
+  return sampleRawRows;
+}
+
+async function loadOnboardingRows() {
+  if (rawCache && Date.now() - rawCache.at < CACHE_MS) return withDaysPending(rawCache.rows);
+
+  try {
+    const rows = await fetchRawRows();
+    rawCache = { rows, at: Date.now() };
+    lastGoodRawRows = rows;
+    return withDaysPending(rows);
+  } catch (err) {
+    if (lastGoodRawRows) {
+      console.error(`[onboarding] sheet fetch failed, serving last known-good copy: ${err.message}`);
+      return withDaysPending(lastGoodRawRows);
+    }
+    console.error(`[onboarding] sheet fetch failed, no known-good copy yet, serving bundled sample: ${err.message}`);
+    return withDaysPending(loadSampleRawRows());
+  }
 }
 
 export async function listOnboardingRows() {
