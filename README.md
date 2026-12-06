@@ -6,10 +6,11 @@ tickets and orders for the right HQ team.
 Built for the "Build with Google Gemini" hackathon (Voice-Powered Enterprise Knowledge &
 Decision Agent).
 
-- Live demo: _add link_
+- Live demo: [https://awaaz-998970372564.asia-south1.run.app](https://awaaz-998970372564.asia-south1.run.app)
+  — add `/store` for the voice UI, `/dashboard` for the HQ view. Use headphones; allow mic access.
 - Demo video: _add link_
 - Prototype deck: _add link_
-- Screenshot: `docs/screenshot.png` _(add it)_
+- Screenshot: `assets/screenshot.png` _(add it)_
 
 ## Quick start (fork & run)
 
@@ -250,13 +251,35 @@ For example:
 
 ## Deploy
 
-No deploy script yet — `scripts/deploy.sh` is coming soon. The target is one Cloud Run service
-serving the built React app, REST API, and WebSocket from the same Express server, with
-`GEMINI_API_KEY`/`TELEGRAM_BOT_TOKEN` in Secret Manager and `GCP_PROJECT_ID`/`DB_DRIVER=firestore`
-as Cloud Run env vars for a persistent database. Until then, the manual equivalent is:
+Live on Cloud Run as one service in `asia-south1`, built straight from the `Dockerfile` in
+this repo — a single Express server serves the built React app, the REST API, and the `/ws`
+WebSocket. `GEMINI_API_KEY` and `TELEGRAM_BOT_TOKEN` live in Secret Manager and are mounted as
+env vars at runtime; `DB_DRIVER=memory` on Cloud Run too, so the database auto-seeds on boot
+and resets whenever the service restarts. The service runs with min and max instances both set
+to 1 with session affinity on (state lives in that one process) and a 3600s request timeout,
+so the long-lived WebSocket connection is never cut off mid-conversation.
+
+Deploying (or redeploying) is one command:
 
 ```bash
-npm run build --prefix web
+./scripts/deploy.sh
+```
+
+It needs `gcloud` already authenticated with a project set and billing linked. It reads your
+local `.env`, syncs `GEMINI_API_KEY`/`TELEGRAM_BOT_TOKEN` into Secret Manager, enables the
+required APIs, and deploys — safe to re-run any time, it just rolls out a new revision. It
+prints the service URL when it's done.
+
+### Optional: Vertex AI instead of a Gemini API key
+
+Set `GOOGLE_GENAI_USE_VERTEXAI=true` plus `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` in
+`.env` to route both the Live session and embeddings through Vertex AI instead
+(`server/src/genaiClient.js`). Off by default — the Gemini API key is still the default path.
+
+For local dev without Docker, the manual equivalent is:
+
+```bash
+npm run build
 npm start
 ```
 
@@ -278,7 +301,7 @@ on any Node 22 host with the same `.env` variables set.
   context but don't resume the exact same session.
 - Free-text item matching (`catalog.js`) is fuzzy; unusual phrasing can land on a suggestion
   list instead of an exact match.
-- No deploy script yet (see **Deploy** above).
+- Live demo uses in-memory data, so it resets when the service restarts.
 
 ## Project structure
 
@@ -292,8 +315,8 @@ server/src/notify  Telegram notifications
 server/src/routes  the REST API behind the dashboard
 web/src            React app: store voice UI + HQ dashboard
 kb/                sample SOP/manual markdown docs (made-up data)
-scripts/           one-off CLI tools: ingest, seed, Telegram helpers
-docs/              a plain-English code walkthrough
+scripts/           one-off CLI tools: ingest, seed, Telegram helpers, deploy.sh
+Dockerfile         multi-stage build used for the Cloud Run deploy
 ```
 
 ## Note
