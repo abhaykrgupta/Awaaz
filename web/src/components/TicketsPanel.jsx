@@ -66,14 +66,14 @@ export default function TicketsPanel({ stores }) {
       isEmpty={!loading && !error && allTickets.length === 0}
       emptyText="No tickets yet."
     >
-      <div className="tabs">
+      <div className="team-tabs">
         {TEAMS.map(({ key, label }) => (
           <button
             key={key}
-            className={activeTeam === key ? 'tab active' : 'tab'}
+            className={activeTeam === key ? 'team-tab active' : 'team-tab'}
             onClick={() => setActiveTeam(key)}
           >
-            {label} ({countFor(key)})
+            {label} <span className="team-tab-count">({countFor(key)})</span>
           </button>
         ))}
       </div>
@@ -83,19 +83,18 @@ export default function TicketsPanel({ stores }) {
             <tr>
               <th>ID</th>
               <th>Store</th>
-              <th>Category</th>
-              <th>Summary</th>
+              <th>Issue</th>
+              <th>Team</th>
               <th>Priority</th>
               <th>Status</th>
               <th>Age</th>
-              <th></th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={9} className="panel-state">
+                <td colSpan={8} className="panel-state">
                   No tickets for this team.
                 </td>
               </tr>

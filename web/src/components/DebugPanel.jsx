@@ -1,10 +1,9 @@
 export default function DebugPanel({ debug, onToggle, log }) {
   return (
     <>
-      <label className="debug-toggle">
-        <input type="checkbox" checked={debug} onChange={(e) => onToggle(e.target.checked)} />
-        Debug
-      </label>
+      <button type="button" className="link-button" onClick={() => onToggle(!debug)}>
+        {debug ? 'Hide debug log' : 'Debug'}
+      </button>
 
       {debug && (
         <ul className="debug-log">

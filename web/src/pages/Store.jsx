@@ -23,12 +23,13 @@ const EXAMPLE_PROMPTS = {
 // Phase shown near the mic button, derived from existing signals: socket status, whether
 // the mic currently hears speech, whether we're waiting on the agent's first audio chunk
 // (thinking), and whether agent audio is currently playing (speaking).
-function micPhaseLabel({ status, agentSpeaking, thinking, micSpeaking }) {
-  if (status !== 'ready') return null;
-  if (agentSpeaking) return 'Speaking';
-  if (thinking) return 'Thinking…';
-  if (micSpeaking) return 'Hearing you…';
-  return 'Listening';
+function micPhase({ status, agentSpeaking, thinking, micSpeaking }) {
+  if (status === 'error') return { label: 'Error', dot: 'status-dot--red' };
+  if (status !== 'ready') return { label: 'Connecting…', dot: 'status-dot--grey' };
+  if (agentSpeaking) return { label: 'Speaking', dot: 'status-dot--teal status-dot--pulse' };
+  if (thinking) return { label: 'Thinking…', dot: 'status-dot--amber' };
+  if (micSpeaking) return { label: 'Hearing you…', dot: 'status-dot--teal status-dot--pulse' };
+  return { label: 'Listening', dot: 'status-dot--teal' };
 }
 
 export default function Store() {
@@ -122,7 +123,10 @@ export default function Store() {
           sendAudioChunk(wsRef.current, data);
         }
 
-        latencyTracker.handleMicLevel(rms, { agentSpeaking: agentSpeakingRef.current });
+        // Same mute window (not just "is audio playing right now") also raises the bar for
+        // the placeholder/"Hearing you" detection below, so the post-speech echo tail can't
+        // trigger it either.
+        latencyTracker.handleMicLevel(rms, { agentSpeaking: withinMuteWindow });
         ringRef.current?.style.setProperty('--level', String(Math.min(1, rms * 8)));
       });
     } catch (err) {
@@ -173,38 +177,53 @@ export default function Store() {
   };
 
   const isConnected = status === 'connecting' || status === 'ready';
+  const phase = micPhase({ status, agentSpeaking, thinking, micSpeaking });
 
   return (
-    <main className="store">
-      <header className="store-header">
-        <h1>Awaaz – Store</h1>
-        <div className="latency-badge">
-          {latencyStats.last === null
-            ? 'latency: –'
-            : `last ${formatSeconds(latencyStats.last)} · avg ${formatSeconds(latencyStats.avg)}`}
-        </div>
-      </header>
+    <main className="store-page">
+      <div className="store-layout">
+        <aside className="store-panel">
+          <h1 className="section-heading">Store assistant</h1>
 
-      <RolePicker role={role} disabled={isConnected} onChange={setRole} />
+          <RolePicker role={role} disabled={isConnected} onChange={setRole} />
 
-      {role === 'store' && (
-        <StorePicker stores={stores} storeId={storeId} disabled={isConnected} onChange={setStoreId} />
-      )}
+          {role === 'store' && (
+            <StorePicker stores={stores} storeId={storeId} disabled={isConnected} onChange={setStoreId} />
+          )}
 
-      <MicButton isConnected={isConnected} onClick={isConnected ? handleDisconnect : handleConnect} ringRef={ringRef} />
+          <MicButton isConnected={isConnected} onClick={isConnected ? handleDisconnect : handleConnect} ringRef={ringRef} />
 
-      <p className="status-line">
-        {micPhaseLabel({ status, agentSpeaking, thinking, micSpeaking }) ?? status}
-        {status === 'error' && errorMessage ? ` – ${errorMessage}` : ''}
-      </p>
+          <p className="status-line">
+            <span className={`status-dot ${phase.dot}`} />
+            {phase.label}
+            {status === 'error' && errorMessage ? ` – ${errorMessage}` : ''}
+          </p>
 
-      {!isConnected && messages.length === 0 && (
-        <p className="hint-line">Try: "{EXAMPLE_PROMPTS[role].join('" · "')}"</p>
-      )}
+          {latencyStats.last !== null && (
+            <span className="latency-chip">
+              Latency {formatSeconds(latencyStats.last)} · avg {formatSeconds(latencyStats.avg)}
+            </span>
+          )}
 
-      <ConversationView messages={messages} containerRef={conversationViewRef} />
+          {!isConnected && messages.length === 0 && (
+            <div className="try-saying">
+              <p className="try-saying-label">Try saying</p>
+              <ul className="try-saying-list">
+                {EXAMPLE_PROMPTS[role].map((example) => (
+                  <li key={example} className="try-saying-item">
+                    {example}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </aside>
 
-      <DebugPanel debug={debug} onToggle={setDebug} log={log} />
+        <section className="conversation-panel">
+          <ConversationView messages={messages} containerRef={conversationViewRef} />
+          <DebugPanel debug={debug} onToggle={setDebug} log={log} />
+        </section>
+      </div>
     </main>
   );
 }

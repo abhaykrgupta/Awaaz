@@ -8,8 +8,9 @@ import OnboardingPanel from '../components/OnboardingPanel';
 import LiveFeed from '../components/LiveFeed';
 
 export default function Dashboard() {
-  const { data: metrics, error: metricsError, loading: metricsLoading } = usePolledFetch('/api/metrics');
+  const { data: metrics, error: metricsError, loading: metricsLoading, updatedAt } = usePolledFetch('/api/metrics');
   const [stores, setStores] = useState([]);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     fetch('/api/stores')
@@ -18,24 +19,31 @@ export default function Dashboard() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const updatedSecondsAgo = updatedAt ? Math.max(0, Math.round((now - updatedAt) / 1000)) : null;
+
   return (
     <main className="dashboard">
-      <h1>HQ Dashboard</h1>
+      <div className="dashboard-header">
+        <h1 className="section-heading">HQ dashboard</h1>
+        <span className="live-indicator">
+          <span className="live-dot" />
+          {updatedSecondsAgo == null ? 'Connecting…' : `Live · updated ${updatedSecondsAgo}s ago`}
+        </span>
+      </div>
 
       <section className="kpi-row">
         {metricsError && <p className="panel-state panel-error">Couldn't load metrics: {metricsError}</p>}
-        {!metricsError && metricsLoading && <p className="panel-state">Loading metrics…</p>}
-        {!metricsError && !metricsLoading && metrics && (
+        {!metricsError && metricsLoading && !metrics && <p className="panel-state">Loading metrics…</p>}
+        {!metricsError && metrics && (
           <>
             <KpiCard label="Self-serve rate" value={formatPercent(metrics.selfServeRate)} />
-            <KpiCard
-              label="Avg latency"
-              value={metrics.avgLatencyMs != null ? formatSeconds(metrics.avgLatencyMs) : '–'}
-            />
-            <KpiCard
-              label="p90 latency"
-              value={metrics.p90LatencyMs != null ? formatSeconds(metrics.p90LatencyMs) : '–'}
-            />
+            <KpiCard label="Avg latency" value={metrics.avgLatencyMs != null ? formatSeconds(metrics.avgLatencyMs) : null} />
+            <KpiCard label="p90 latency" value={metrics.p90LatencyMs != null ? formatSeconds(metrics.p90LatencyMs) : null} />
             <KpiCard label="Open tickets" value={metrics.openTickets} />
             <KpiCard label="Orders today" value={metrics.ordersToday} />
             <KpiCard label="Callbacks" value={metrics.handoffCount} />
@@ -43,8 +51,9 @@ export default function Dashboard() {
         )}
       </section>
 
-      <div className="dashboard-grid">
-        <TicketsPanel stores={stores} />
+      <TicketsPanel stores={stores} />
+
+      <div className="dashboard-columns">
         <OrdersPanel stores={stores} />
         <OnboardingPanel />
         <LiveFeed />

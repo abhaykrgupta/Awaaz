@@ -1,5 +1,19 @@
+function ActionIcon() {
+  return (
+    <svg className="chip-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export default function ActionCard({ action }) {
-  return <div className="action-card">{formatAction(action)}</div>;
+  const text = formatAction(action);
+  return (
+    <div className="action-card" title={text}>
+      <ActionIcon />
+      {text}
+    </div>
+  );
 }
 
 function formatAction({ kind, data }) {
@@ -10,13 +24,13 @@ function formatAction({ kind, data }) {
     return `Order ${data.orderId} · ${data.items.length} item${data.items.length === 1 ? '' : 's'}`;
   }
   if (kind === 'orderDraft') {
-    const lines = [
+    const parts = [
       data.draft?.length ? `Draft: ${data.draft.map((i) => `${i.qty}x ${i.name}`).join(', ')}` : 'Draft is empty',
     ];
     if (data.issues?.length) {
-      lines.push(`Issues: ${data.issues.map(formatDraftIssue).join('; ')}`);
+      parts.push(`Issues: ${data.issues.map(formatDraftIssue).join('; ')}`);
     }
-    return lines.join('\n');
+    return parts.join(' · ');
   }
   if (kind === 'callback') {
     const reason = data.category?.replace('callback_', '');
@@ -41,7 +55,7 @@ function formatAction({ kind, data }) {
     const headline = formatOnboardingSummary(data);
     const pendingList = [...(data.inProgress ?? []), ...(data.pending ?? [])];
     if (!pendingList.length) return headline;
-    return `${headline}\nPending: ${pendingList.map(formatStepEntry).join(', ')}`;
+    return `${headline} · Pending: ${pendingList.map(formatStepEntry).join(', ')}`;
   }
   if (kind === 'nudge') {
     return `Nudge sent to ${data.ownerTeam ? capitalize(data.ownerTeam) : 'team'}`;

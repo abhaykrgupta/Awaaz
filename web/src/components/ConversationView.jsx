@@ -1,6 +1,20 @@
 import { formatSeconds } from '../lib/format';
 import ActionCard from './ActionCard';
 
+function SourceIcon() {
+  return (
+    <svg className="chip-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M4 2.5h6l2 2v8.5a.5.5 0 0 1-.5.5h-7.5a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5Z"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <path d="M6 7h4M6 9.5h4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function ConversationView({ messages, containerRef }) {
   return (
     <div className="conversation" ref={containerRef}>
@@ -23,7 +37,8 @@ export default function ConversationView({ messages, containerRef }) {
           {m.role === 'agent' && m.sources?.length > 0 && (
             <div className="bubble-sources">
               {m.sources.map((s, i) => (
-                <span key={i} className="source-chip">
+                <span key={i} className="chip" title={`${s.title}${s.page ? `, page ${s.page}` : ''}`}>
+                  <SourceIcon />
                   {s.title}
                   {s.page ? `, page ${s.page}` : ''}
                 </span>

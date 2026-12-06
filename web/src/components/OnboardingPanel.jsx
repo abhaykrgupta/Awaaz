@@ -26,13 +26,15 @@ export default function OnboardingPanel() {
           </thead>
           <tbody>
             {list.map((s) => (
-              <tr key={s.storeId} className={s.daysPending > 3 ? 'overdue' : ''}>
-                <td>
+              <tr key={s.storeId}>
+                <td className="truncate-cell" title={`${s.storeName} (${s.storeId})`}>
                   {s.storeName} ({s.storeId})
                 </td>
                 <td>{s.blockingStep}</td>
                 <td>{capitalize(s.ownerTeam)}</td>
-                <td>{s.daysPending}d</td>
+                <td>
+                  {s.daysPending > 3 ? <span className="overdue-badge">{s.daysPending}d</span> : `${s.daysPending}d`}
+                </td>
               </tr>
             ))}
           </tbody>

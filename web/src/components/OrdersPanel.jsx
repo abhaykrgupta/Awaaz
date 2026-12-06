@@ -19,7 +19,9 @@ export default function OrdersPanel({ stores }) {
           <li key={o.orderId} className="order-row">
             <div className="order-header">
               <strong>{o.orderId}</strong>
-              <span>{storeName(o.storeId) ?? o.storeId}</span>
+              <span className="store-name" title={storeName(o.storeId) ?? o.storeId}>
+                {storeName(o.storeId) ?? o.storeId}
+              </span>
               <span className={`status-badge status-${o.status}`}>{o.status}</span>
             </div>
             <div className="order-items">{o.items.map((i) => `${i.qty}x ${i.name}`).join(', ')}</div>

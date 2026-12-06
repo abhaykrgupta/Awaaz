@@ -18,3 +18,10 @@ export function formatAge(dateStr) {
 export function capitalize(s) {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
+
+// "dryer_fault" -> "Dryer fault"
+export function humanizeCategory(s) {
+  if (!s) return s;
+  const words = s.replace(/_/g, ' ');
+  return capitalize(words);
+}

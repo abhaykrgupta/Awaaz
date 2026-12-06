@@ -8,6 +8,7 @@ export function usePolledFetch(url, intervalMs = 3000) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [updatedAt, setUpdatedAt] = useState(null);
   const reloadRef = useRef(() => {});
 
   useEffect(() => {
@@ -21,6 +22,7 @@ export function usePolledFetch(url, intervalMs = 3000) {
         if (!cancelled) {
           setData(json);
           setError(null);
+          setUpdatedAt(Date.now());
         }
       } catch (err) {
         if (!cancelled) setError(err.message);
@@ -47,5 +49,5 @@ export function usePolledFetch(url, intervalMs = 3000) {
     };
   }, [url, intervalMs]);
 
-  return { data, error, loading, refetch: () => reloadRef.current() };
+  return { data, error, loading, updatedAt, refetch: () => reloadRef.current() };
 }

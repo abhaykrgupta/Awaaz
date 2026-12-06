@@ -1,7 +1,7 @@
 const OUTCOME_CLASS = {
   self_served: 'badge-green',
   ticket: 'badge-blue',
-  order: 'badge-purple',
+  order: 'badge-teal',
   handoff: 'badge-red',
   unresolved: 'badge-grey',
   nudge: 'badge-amber',
