@@ -4,6 +4,7 @@ const storesById = new Map();
 const ticketsList = [];
 const ordersList = [];
 const interactionsList = [];
+const orderDraftsByStore = new Map();
 
 let ticketSeq = 1000;
 let orderSeq = 1000;
@@ -82,6 +83,19 @@ export const interactions = {
   },
   async list() {
     return [...interactionsList];
+  },
+};
+
+export const orderDrafts = {
+  async get(storeId) {
+    return orderDraftsByStore.get(storeId) ?? [];
+  },
+  async set(storeId, items) {
+    orderDraftsByStore.set(storeId, items);
+    return items;
+  },
+  async clear(storeId) {
+    orderDraftsByStore.delete(storeId);
   },
 };
 

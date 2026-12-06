@@ -30,3 +30,5 @@ service-account*.json
 # Claude Code
 CLAUDE.md
 .claude/
+docs/
+docs/

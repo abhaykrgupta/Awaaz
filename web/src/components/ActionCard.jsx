@@ -9,6 +9,15 @@ function formatAction({ kind, data }) {
   if (kind === 'order') {
     return `Order ${data.orderId} · ${data.items.length} item${data.items.length === 1 ? '' : 's'}`;
   }
+  if (kind === 'orderDraft') {
+    const lines = [
+      data.draft?.length ? `Draft: ${data.draft.map((i) => `${i.qty}x ${i.name}`).join(', ')}` : 'Draft is empty',
+    ];
+    if (data.issues?.length) {
+      lines.push(`Issues: ${data.issues.map(formatDraftIssue).join('; ')}`);
+    }
+    return lines.join('\n');
+  }
   if (kind === 'callback') {
     const reason = data.category?.replace('callback_', '');
     return `Callback requested · ${data.ticketId} · ${capitalize(data.team)}${reason ? ` · ${reason}` : ''}`;
@@ -37,6 +46,15 @@ function formatAction({ kind, data }) {
   if (kind === 'nudge') {
     return `Nudge sent to ${data.ownerTeam ? capitalize(data.ownerTeam) : 'team'}`;
   }
+  if (kind === 'ticketList') {
+    if (data.status !== 'ok') return `Ticket list unavailable: ${data.reason}`;
+    if (!data.tickets.length) return 'No matching tickets';
+    return `${data.tickets.length} ticket${data.tickets.length === 1 ? '' : 's'}: ${data.tickets.map((t) => t.ticketId).join(', ')}`;
+  }
+  if (kind === 'metricsSummary') {
+    if (data.status !== 'ok') return `Metrics unavailable: ${data.reason}`;
+    return `Self-serve ${Math.round((data.selfServeRate ?? 0) * 100)}% · Open tickets ${data.openTickets} · Orders today ${data.ordersToday}`;
+  }
   return kind;
 }
 
@@ -55,6 +73,14 @@ function formatStepEntry(e) {
     Boolean,
   );
   return bits.length ? `${e.step} (${bits.join(', ')})` : e.step;
+}
+
+function formatDraftIssue(issue) {
+  if (issue.reason === 'unknown_item') {
+    const suggestions = issue.suggestions?.length ? ` (try: ${issue.suggestions.join(', ')})` : '';
+    return `"${issue.item}" not found${suggestions}`;
+  }
+  return issue.message ?? `${issue.item}: issue`;
 }
 
 function capitalize(s) {

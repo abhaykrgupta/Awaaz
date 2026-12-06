@@ -6,7 +6,17 @@ export default function ConversationView({ messages, containerRef }) {
     <div className="conversation" ref={containerRef}>
       {messages.map((m) => (
         <div key={m.id} className={`bubble ${m.role}`}>
-          <p>{m.text}</p>
+          <p>
+            {m.placeholder ? (
+              <span className="typing-dots" aria-label="Listening">
+                <span>.</span>
+                <span>.</span>
+                <span>.</span>
+              </span>
+            ) : (
+              m.text
+            )}
+          </p>
           {m.role === 'agent' && m.latencyMs !== undefined && (
             <span className="bubble-latency">{formatSeconds(m.latencyMs)}</span>
           )}

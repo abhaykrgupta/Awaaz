@@ -97,6 +97,20 @@ export const interactions = {
   },
 };
 
+export const orderDrafts = {
+  async get(storeId) {
+    const doc = await firestore.collection('orderDrafts').doc(storeId).get();
+    return doc.exists ? (doc.data().items ?? []) : [];
+  },
+  async set(storeId, items) {
+    await firestore.collection('orderDrafts').doc(storeId).set({ items });
+    return items;
+  },
+  async clear(storeId) {
+    await firestore.collection('orderDrafts').doc(storeId).delete();
+  },
+};
+
 export async function init() {
   // Firestore persists across restarts; seeding is explicit via `npm run seed`.
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { connectSocket, disconnectSocket, sendAudioChunk, sendLatency } from '../lib/socket';
 import { startMicCapture, createPlaybackQueue } from '../lib/audio';
-import { createLatencyTracker } from '../lib/latency';
+import { createLatencyTracker, BARGE_IN_RMS_THRESHOLD } from '../lib/latency';
 import { createConversationTracker } from '../lib/conversation';
 import { formatSeconds } from '../lib/format';
 import RolePicker from '../components/RolePicker';
@@ -11,13 +11,34 @@ import ConversationView from '../components/ConversationView';
 import DebugPanel from '../components/DebugPanel';
 
 const MAX_LOG_ENTRIES = 50;
+// Keeps the mic muted (below the barge-in threshold) for a short tail after agent audio
+// stops, since speaker echo can still be bouncing around the room for a moment after.
+const POST_AGENT_MUTE_MS = 800;
+
+const EXAMPLE_PROMPTS = {
+  store: ['Dryer error E4 check kaise karein?', 'Bleach 10L order karna hai', 'Washer 1 leak kar raha hai'],
+  coo: ['Store 212 ka onboarding status kya hai?', 'Kitne open tech tickets hain?', 'Design team ko nudge karo'],
+};
+
+// Phase shown near the mic button, derived from existing signals: socket status, whether
+// the mic currently hears speech, whether we're waiting on the agent's first audio chunk
+// (thinking), and whether agent audio is currently playing (speaking).
+function micPhaseLabel({ status, agentSpeaking, thinking, micSpeaking }) {
+  if (status !== 'ready') return null;
+  if (agentSpeaking) return 'Speaking';
+  if (thinking) return 'Thinking…';
+  if (micSpeaking) return 'Hearing you…';
+  return 'Listening';
+}
 
 export default function Store() {
   const [status, setStatus] = useState('disconnected');
   const [errorMessage, setErrorMessage] = useState('');
-  const [micOn, setMicOn] = useState(false);
   const [messages, setMessages] = useState([]);
   const [latencyStats, setLatencyStats] = useState({ last: null, avg: null, count: 0 });
+  const [micSpeaking, setMicSpeaking] = useState(false);
+  const [thinking, setThinking] = useState(false);
+  const [agentSpeaking, setAgentSpeaking] = useState(false);
   const [debug, setDebug] = useState(false);
   const [log, setLog] = useState([]);
   const [stores, setStores] = useState([]);
@@ -28,6 +49,9 @@ export default function Store() {
   const stopMicRef = useRef(null);
   const playbackRef = useRef(null);
   const conversationViewRef = useRef(null);
+  const ringRef = useRef(null);
+  const agentSpeakingRef = useRef(false);
+  const agentSpeechEndedAtRef = useRef(null);
 
   const [conversation] = useState(() => createConversationTracker({ onChange: setMessages }));
   const [latencyTracker] = useState(() =>
@@ -41,6 +65,11 @@ export default function Store() {
           return { last: ms, avg, count };
         });
       },
+      onSpeakingChange: (speaking) => {
+        setMicSpeaking(speaking);
+        if (speaking) conversation.startUserPlaceholder();
+      },
+      onThinkingChange: setThinking,
     }),
   );
 
@@ -63,18 +92,39 @@ export default function Store() {
     stopMicRef.current = null;
     playbackRef.current?.close();
     playbackRef.current = null;
-    setMicOn(false);
+    setMicSpeaking(false);
+    setThinking(false);
+    setAgentSpeaking(false);
+    agentSpeakingRef.current = false;
+    agentSpeechEndedAtRef.current = null;
+    ringRef.current?.style.setProperty('--level', '0');
   };
 
   const startMic = async () => {
     if (stopMicRef.current) return;
-    playbackRef.current = createPlaybackQueue();
+    playbackRef.current = createPlaybackQueue({
+      onActivityChange: (active) => {
+        agentSpeakingRef.current = active;
+        if (!active) agentSpeechEndedAtRef.current = performance.now();
+        setAgentSpeaking(active);
+      },
+    });
     try {
       stopMicRef.current = await startMicCapture(({ data, rms }) => {
-        sendAudioChunk(wsRef.current, data);
-        latencyTracker.handleMicLevel(rms);
+        const withinMuteWindow =
+          agentSpeakingRef.current ||
+          (agentSpeechEndedAtRef.current !== null &&
+            performance.now() - agentSpeechEndedAtRef.current < POST_AGENT_MUTE_MS);
+
+        // Echo off laptop speakers sits below the barge-in bar — don't even forward that
+        // audio to the server, so Gemini never gets a chance to "hear" its own voice.
+        if (!withinMuteWindow || rms >= BARGE_IN_RMS_THRESHOLD) {
+          sendAudioChunk(wsRef.current, data);
+        }
+
+        latencyTracker.handleMicLevel(rms, { agentSpeaking: agentSpeakingRef.current });
+        ringRef.current?.style.setProperty('--level', String(Math.min(1, rms * 8)));
       });
-      setMicOn(true);
     } catch (err) {
       setErrorMessage(`Microphone error: ${err.message}`);
     }
@@ -83,7 +133,10 @@ export default function Store() {
   const handleStatusChange = (next, message = '') => {
     setStatus(next);
     setErrorMessage(message);
-    if (next === 'ready') startMic();
+    if (next === 'ready') {
+      latencyTracker.skipNextLatency();
+      startMic();
+    }
     if (next === 'disconnected' || next === 'error') stopMic();
   };
 
@@ -138,13 +191,16 @@ export default function Store() {
         <StorePicker stores={stores} storeId={storeId} disabled={isConnected} onChange={setStoreId} />
       )}
 
-      <MicButton isConnected={isConnected} onClick={isConnected ? handleDisconnect : handleConnect} />
+      <MicButton isConnected={isConnected} onClick={isConnected ? handleDisconnect : handleConnect} ringRef={ringRef} />
 
       <p className="status-line">
-        {status}
+        {micPhaseLabel({ status, agentSpeaking, thinking, micSpeaking }) ?? status}
         {status === 'error' && errorMessage ? ` – ${errorMessage}` : ''}
-        {micOn ? ' · mic: on' : ''}
       </p>
+
+      {!isConnected && messages.length === 0 && (
+        <p className="hint-line">Try: "{EXAMPLE_PROMPTS[role].join('" · "')}"</p>
+      )}
 
       <ConversationView messages={messages} containerRef={conversationViewRef} />
 

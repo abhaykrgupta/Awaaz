@@ -51,31 +51,84 @@ export const createTicketDeclaration = {
   },
 };
 
-export const placeSupplyOrderDeclaration = {
-  name: 'place_supply_order',
+export const getCatalogDeclaration = {
+  name: 'get_catalog',
   description:
-    'Places a supply order for chemicals/products for this store. Call first with confirmed left unset (or false) to get a readback to speak to the user; only call again with confirmed=true after the user has clearly confirmed it out loud.',
+    'Lists available chemical and consumable products with their units and max order quantity. Use this when the user doesn\'t know exact item names, so you can read out a few real options by name. Never ask the user for a SKU code.',
   parameters: {
     type: Type.OBJECT,
     properties: {
-      items: {
+      category: {
+        type: Type.STRING,
+        description: 'Filter to one category.',
+        enum: ['chemical', 'consumable'],
+      },
+    },
+  },
+};
+
+export const updateOrderDraftDeclaration = {
+  name: 'update_order_draft',
+  description:
+    'Adds, removes, or sets quantities for items in this store\'s in-progress supply order draft. Call this every time the user mentions an item or quantity, even mid-conversation — the draft is saved on the server and persists across turns and reconnects. Items are matched by name or alias (Hindi/Hinglish names work), not SKU. If an item can\'t be matched, the response includes suggestions — read those out by name and ask the user to pick one; never ask for a SKU code. Returns the full current draft after applying the change.',
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      add: {
         type: Type.ARRAY,
-        description: 'Items to order.',
+        description: 'Items to add (or add more of) to the draft.',
         items: {
           type: Type.OBJECT,
           properties: {
-            sku: { type: Type.STRING, description: 'Product SKU from the supply catalog.' },
-            qty: { type: Type.NUMBER, description: 'Quantity to order.' },
+            item: { type: Type.STRING, description: 'Item name as the user said it, English or Hindi/Hinglish.' },
+            qty: { type: Type.NUMBER, description: 'Quantity to add.' },
           },
-          required: ['sku', 'qty'],
+          required: ['item', 'qty'],
         },
       },
+      remove: {
+        type: Type.ARRAY,
+        description: 'Item names to remove entirely from the draft.',
+        items: { type: Type.STRING },
+      },
+      set: {
+        type: Type.ARRAY,
+        description: 'Items to set to an exact quantity (overrides any existing quantity for that item).',
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            item: { type: Type.STRING, description: 'Item name.' },
+            qty: { type: Type.NUMBER, description: 'Exact quantity to set.' },
+          },
+          required: ['item', 'qty'],
+        },
+      },
+    },
+  },
+};
+
+export const getOrderDraftDeclaration = {
+  name: 'get_order_draft',
+  description:
+    'Returns the items currently in this store\'s in-progress supply order draft. Use this when the user asks what they\'ve ordered so far (e.g. "kya kya tha", "what did I add") — this tool is your memory of the conversation so far; never say you can\'t see the previous conversation.',
+  parameters: {
+    type: Type.OBJECT,
+    properties: {},
+  },
+};
+
+export const placeSupplyOrderDeclaration = {
+  name: 'place_supply_order',
+  description:
+    'Places the store\'s current order draft (built up via update_order_draft) as a real supply order, then clears the draft. Call first with confirmed left unset (or false) to get a readback of the draft; only call again with confirmed=true after the user has clearly confirmed it out loud.',
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
       confirmed: {
         type: Type.BOOLEAN,
         description: 'Set to true only after the user has verbally confirmed the readback.',
       },
     },
-    required: ['items'],
   },
 };
 
@@ -149,6 +202,9 @@ export const storeTools = [
     functionDeclarations: [
       searchKnowledgeDeclaration,
       createTicketDeclaration,
+      getCatalogDeclaration,
+      updateOrderDraftDeclaration,
+      getOrderDraftDeclaration,
       placeSupplyOrderDeclaration,
       getTicketStatusDeclaration,
       logOutcomeDeclaration,
@@ -193,6 +249,48 @@ export const nudgeTeamDeclaration = {
   },
 };
 
+export const listTicketsDeclaration = {
+  name: 'list_tickets',
+  description:
+    'Lists tickets across all stores, optionally filtered by status, team, or a single store. Use this to answer questions like "which stores raised a ticket today" or "how many open tech tickets are there".',
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      status: {
+        type: Type.STRING,
+        description: 'Filter by ticket status.',
+        enum: ['open', 'assigned', 'resolved'],
+      },
+      team: {
+        type: Type.STRING,
+        description: 'Filter by team.',
+        enum: ['tech', 'supply', 'design', 'training', 'software'],
+      },
+      storeId: {
+        type: Type.STRING,
+        description: 'Filter to a single store ID.',
+      },
+    },
+  },
+};
+
+export const getMetricsSummaryDeclaration = {
+  name: 'get_metrics_summary',
+  description:
+    'Returns overall performance metrics across all stores: self-serve rate, ticket rate, callback (handoff) count, average and p90 reply latency, open ticket count, tickets broken down by team, and orders placed today. Takes no arguments.',
+  parameters: {
+    type: Type.OBJECT,
+    properties: {},
+  },
+};
+
 export const cooTools = [
-  { functionDeclarations: [getOnboardingStatusDeclaration, nudgeTeamDeclaration] },
+  {
+    functionDeclarations: [
+      getOnboardingStatusDeclaration,
+      nudgeTeamDeclaration,
+      listTicketsDeclaration,
+      getMetricsSummaryDeclaration,
+    ],
+  },
 ];

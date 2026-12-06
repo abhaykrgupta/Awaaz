@@ -25,7 +25,7 @@ export async function startMicCapture(onChunk) {
   };
 }
 
-export function createPlaybackQueue() {
+export function createPlaybackQueue({ onActivityChange } = {}) {
   const context = new AudioContext({ sampleRate: PLAYBACK_SAMPLE_RATE });
   let nextStartTime = 0;
   let activeSources = [];
@@ -40,7 +40,10 @@ export function createPlaybackQueue() {
     source.connect(context.destination);
     source.onended = () => {
       activeSources = activeSources.filter((s) => s !== source);
+      if (activeSources.length === 0) onActivityChange?.(false);
     };
+
+    if (activeSources.length === 0) onActivityChange?.(true);
 
     const startTime = Math.max(context.currentTime, nextStartTime);
     source.start(startTime);
@@ -49,6 +52,7 @@ export function createPlaybackQueue() {
   }
 
   function clear() {
+    const wasActive = activeSources.length > 0;
     activeSources.forEach((source) => {
       try {
         source.stop();
@@ -58,6 +62,7 @@ export function createPlaybackQueue() {
     });
     activeSources = [];
     nextStartTime = context.currentTime;
+    if (wasActive) onActivityChange?.(false);
   }
 
   function close() {

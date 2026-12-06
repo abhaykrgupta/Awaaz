@@ -3,4 +3,4 @@ const driver = await import(`./${driverName}.js`);
 
 await driver.init();
 
-export const { stores, tickets, orders, interactions } = driver;
+export const { stores, tickets, orders, interactions, orderDrafts } = driver;
