@@ -60,8 +60,12 @@ function greetingInstruction(greeting) {
   return `\n\nThe very first message you receive in this session will be the exact text "[SESSION_START]" — a system cue, not something the user said. The instant you receive it, speak exactly this greeting and nothing else: "${greeting}". Do not call any tool for it. After that, wait silently for the user to speak, and only greet this once per session.`;
 }
 
+const CLOSING_INSTRUCTION = `\n\nIf you ever receive the exact text "[SESSION_TIMEOUT]" or "[SESSION_SILENCE]" as a message, it is a system cue, not something the user said — the session is ending automatically (the time limit was reached, or there was a long silence). The instant you receive it, say one short goodbye sentence in the user's current language and nothing else, for example "Session yahan tak, phir se call kar sakte hain." Do not call any tool for it, and do not say anything else after.`;
+
 export function buildSystemPrompt({ role, store, reconnectContext = '' } = {}) {
-  if (role === 'coo') return COO_PROMPT + GENDER_INSTRUCTION + greetingInstruction(COO_GREETING);
+  if (role === 'coo') {
+    return COO_PROMPT + GENDER_INSTRUCTION + greetingInstruction(COO_GREETING) + CLOSING_INSTRUCTION;
+  }
 
   const context = store
     ? `You are talking to staff of store ${store.name}, ${store.city}, ID ${store.storeId}. You already know the store — never ask the user for the store ID or which store they are at.`
@@ -69,5 +73,5 @@ export function buildSystemPrompt({ role, store, reconnectContext = '' } = {}) {
 
   const extra = reconnectContext ? `\n\n${reconnectContext}` : '';
 
-  return `${context}\n\n${STORE_BASE_PROMPT}${extra}${GENDER_INSTRUCTION}${greetingInstruction(STORE_GREETING)}`;
+  return `${context}\n\n${STORE_BASE_PROMPT}${extra}${GENDER_INSTRUCTION}${greetingInstruction(STORE_GREETING)}${CLOSING_INSTRUCTION}`;
 }

@@ -396,6 +396,15 @@ button {
   }
 }
 
+.notice-banner {
+  font-size: 13px;
+  color: var(--warning);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+}
+
 .latency-chip {
   display: inline-flex;
   align-self: flex-start;

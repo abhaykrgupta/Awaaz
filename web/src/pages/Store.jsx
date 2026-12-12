@@ -25,7 +25,8 @@ const EXAMPLE_PROMPTS = {
 // (thinking), and whether agent audio is currently playing (speaking).
 function micPhase({ status, agentSpeaking, thinking, micSpeaking }) {
   if (status === 'error') return { label: 'Error', dot: 'status-dot--red' };
-  if (status !== 'ready') return { label: 'Connecting…', dot: 'status-dot--grey' };
+  if (status === 'disconnected') return { label: 'Tap mic to start', dot: 'status-dot--grey' };
+  if (status === 'connecting') return { label: 'Connecting…', dot: 'status-dot--grey' };
   if (agentSpeaking) return { label: 'Speaking', dot: 'status-dot--teal status-dot--pulse' };
   if (thinking) return { label: 'Thinking…', dot: 'status-dot--amber' };
   if (micSpeaking) return { label: 'Hearing you…', dot: 'status-dot--teal status-dot--pulse' };
@@ -35,6 +36,7 @@ function micPhase({ status, agentSpeaking, thinking, micSpeaking }) {
 export default function Store() {
   const [status, setStatus] = useState('disconnected');
   const [errorMessage, setErrorMessage] = useState('');
+  const [noticeMessage, setNoticeMessage] = useState('');
   const [messages, setMessages] = useState([]);
   const [latencyStats, setLatencyStats] = useState({ last: null, avg: null, count: 0 });
   const [micSpeaking, setMicSpeaking] = useState(false);
@@ -86,6 +88,18 @@ export default function Store() {
         setStores(list);
         if (list.length > 0) setStoreId(list[0].storeId);
       });
+  }, []);
+
+  // Navigating to another route (e.g. Dashboard) unmounts this component without ever
+  // firing the WebSocket's own 'close' handler — without this, an active session (socket,
+  // mic stream, audio context) would keep running in the background, invisible, until it
+  // hits its own server-side time/silence limit.
+  useEffect(() => {
+    return () => {
+      disconnectSocket(wsRef.current);
+      stopMic();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const stopMic = () => {
@@ -154,6 +168,7 @@ export default function Store() {
     if (msg.type === 'sources') conversation.recordSources(msg.items);
     if (msg.type === 'action') conversation.recordAction({ kind: msg.kind, data: msg.data });
     if (msg.type === 'turn_complete') conversation.completeTurn();
+    if (msg.type === 'notice') setNoticeMessage(msg.message);
 
     if (msg.type === 'audio') {
       latencyTracker.handleAgentAudioChunk();
@@ -163,6 +178,7 @@ export default function Store() {
   };
 
   const handleConnect = () => {
+    setNoticeMessage('');
     wsRef.current = connectSocket({
       storeId: role === 'store' ? storeId : undefined,
       role,
@@ -198,6 +214,8 @@ export default function Store() {
             {phase.label}
             {status === 'error' && errorMessage ? ` – ${errorMessage}` : ''}
           </p>
+
+          {noticeMessage && <p className="notice-banner">{noticeMessage}</p>}
 
           {latencyStats.last !== null && (
             <span className="latency-chip">

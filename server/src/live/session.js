@@ -18,6 +18,13 @@ import { getOrderDraft } from '../tools/getOrderDraft.js';
 
 const ai = createGenAIClient({ httpOptions: { apiVersion: 'v1beta' } });
 
+const MAX_SESSION_MS = (Number(process.env.MAX_SESSION_MINUTES) || 5) * 60 * 1000;
+const SILENCE_TIMEOUT_MS = 60 * 1000;
+const SILENCE_CHECK_INTERVAL_MS = 5 * 1000;
+// Time given for the model's spoken goodbye (triggered below) to actually play out over the
+// Live API before we hang up the connection underneath it.
+const GOODBYE_GRACE_MS = 4 * 1000;
+
 // Summarizes anything left over from before this connection (an unplaced draft, recent
 // interactions) so a fresh session continues naturally instead of asking the user to repeat
 // themselves. Not read aloud by the model unless asked.
@@ -56,6 +63,7 @@ export async function createLiveSession({ onEvent, storeId, role }) {
     latencies: [],
     pendingUserTranscript: '',
     lastReadback: null,
+    lastActivityAt: Date.now(),
   };
 
   function consumeLatency() {
@@ -93,27 +101,65 @@ export async function createLiveSession({ onEvent, storeId, role }) {
   // onopen already fired by the time connect() resolves, so `session` is safe to use here.
   session.sendClientContent({ turns: '[SESSION_START]', turnComplete: true });
 
+  let ended = false;
+  // Set the instant an auto-end sequence starts (not just once it completes), so the
+  // still-ticking silenceCheckInterval can't re-trigger endWithNotice during the goodbye grace.
+  let ending = false;
+
+  async function finalize() {
+    if (ended) return;
+    ended = true;
+    clearTimeout(maxDurationTimer);
+    clearInterval(silenceCheckInterval);
+    try {
+      if (sessionState.hadSearch && !sessionState.loggedOutcome) {
+        await interactions.log({
+          storeId,
+          query: sessionState.lastSearchQuery,
+          language: null,
+          outcome: 'unresolved',
+          sources: [],
+          latencyMs: consumeLatency(),
+        });
+      }
+    } catch (err) {
+      console.error('[session] fallback unresolved logging failed:', err.message);
+    }
+    session.close();
+  }
+
+  // Ends the session automatically (session time limit or long silence). Tells the UI
+  // directly via a 'notice' event, and nudges the model to say a short spoken goodbye too
+  // (picked up by the normal agent_text/audio events) before actually hanging up.
+  function endWithNotice(reason) {
+    if (ending) return;
+    ending = true;
+    const message =
+      reason === 'silence'
+        ? "Ending this session after a minute of silence — call back anytime."
+        : 'Session time limit reached — ending this call now. Call back anytime.';
+    onEvent({ type: 'notice', reason, message });
+    try {
+      session.sendClientContent({
+        turns: reason === 'silence' ? '[SESSION_SILENCE]' : '[SESSION_TIMEOUT]',
+        turnComplete: true,
+      });
+    } catch (err) {
+      console.error('[session] failed to send closing cue:', err.message);
+    }
+    setTimeout(finalize, GOODBYE_GRACE_MS);
+  }
+
+  const maxDurationTimer = setTimeout(() => endWithNotice('max_duration'), MAX_SESSION_MS);
+  const silenceCheckInterval = setInterval(() => {
+    if (Date.now() - sessionState.lastActivityAt >= SILENCE_TIMEOUT_MS) endWithNotice('silence');
+  }, SILENCE_CHECK_INTERVAL_MS);
+
   return {
     sendAudio: (base64) =>
       session.sendRealtimeInput({ audio: { data: base64, mimeType: 'audio/pcm;rate=16000' } }),
     recordLatency: (ms) => sessionState.latencies.push(ms),
-    close: async () => {
-      try {
-        if (sessionState.hadSearch && !sessionState.loggedOutcome) {
-          await interactions.log({
-            storeId,
-            query: sessionState.lastSearchQuery,
-            language: null,
-            outcome: 'unresolved',
-            sources: [],
-            latencyMs: consumeLatency(),
-          });
-        }
-      } catch (err) {
-        console.error('[session] fallback unresolved logging failed:', err.message);
-      }
-      session.close();
-    },
+    close: finalize,
   };
 }
 
@@ -122,12 +168,16 @@ function handleMessage(msg, session, onEvent, context, sessionState) {
   if (sc) {
     if (sc.interrupted) onEvent({ type: 'interrupted' });
     if (sc.inputTranscription?.text) {
+      sessionState.lastActivityAt = Date.now();
       onEvent({ type: 'user_text', text: sc.inputTranscription.text });
       // What the user (or an echo of the agent) has said since the agent's last turn ended —
       // this is what a confirmed=true call gets checked against. Reset at each turnComplete.
       sessionState.pendingUserTranscript = (sessionState.pendingUserTranscript ?? '') + sc.inputTranscription.text;
     }
-    if (sc.outputTranscription?.text) onEvent({ type: 'agent_text', text: sc.outputTranscription.text });
+    if (sc.outputTranscription?.text) {
+      sessionState.lastActivityAt = Date.now();
+      onEvent({ type: 'agent_text', text: sc.outputTranscription.text });
+    }
 
     for (const part of sc.modelTurn?.parts ?? []) {
       if (part.inlineData?.data) onEvent({ type: 'audio', data: part.inlineData.data });
@@ -139,6 +189,7 @@ function handleMessage(msg, session, onEvent, context, sessionState) {
   }
 
   if (msg.toolCall) {
+    sessionState.lastActivityAt = Date.now();
     handleToolCall(msg.toolCall, session, onEvent, context, sessionState).catch((err) => {
       console.error('[session] tool call handling failed:', err.message);
       onEvent({ type: 'error', message: 'Something went wrong handling that request.' });
