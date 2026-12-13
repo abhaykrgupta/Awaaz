@@ -13,14 +13,19 @@ Decision Agent).
 
 ## Why I built this
 
-_Add your own note here — what made you want to build this, in your own words._
+I work as a software engineer at a multi-store franchise, and I see this problem every day:
+hundreds of store WhatsApp groups, the same questions answered again and again, urgent machine
+issues getting buried, and store staff who would rather speak in Hindi than type in English. I
+wanted to see if a voice agent could be the first point of contact — answer from the company's
+own manuals, and send only real problems to the right team, with a human always in control.
 
 ## Try the live demo in 1 minute
 
 - Use headphones, allow mic access, pick a role and store on `/store`, tap the mic once, and talk.
 - Interrupt Awaaz anytime by speaking over it — it stops and listens.
-- Before it actually creates anything (ticket, order, callback, nudge), it reads back what it's
-  about to do and waits for a clear "haan" / "yes."
+- Before it creates a ticket, order, or nudge, it reads back what it's about to do and waits
+  for a clear "haan" / "yes." (Safety emergencies like smoke or sparks skip this and escalate
+  immediately.)
 - Open `/dashboard` in a new tab to watch tickets/orders land live. Leaving `/store` mid-call
   warns you first, with that same "open in a new tab" option instead of ending the call.
 
