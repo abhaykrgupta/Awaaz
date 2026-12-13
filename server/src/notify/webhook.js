@@ -1,3 +1,5 @@
+import { timingLog } from '../timing.js';
+
 const TIMEOUT_MS = 5000;
 const MAX_ATTEMPTS = 2; // one try + one retry
 
@@ -25,17 +27,24 @@ export async function sendWebhookEvent(event, data) {
   const url = process.env.TICKET_WEBHOOK_URL;
   if (!url) return false;
 
+  const firedAt = Date.now();
+  timingLog(`webhook ${event}: fired (not awaited by caller)`);
+
   const secret = process.env.TICKET_WEBHOOK_SECRET;
   const body = { event, timestamp: new Date().toISOString(), ...data };
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      if (await postOnce(url, body, secret)) return true;
+      if (await postOnce(url, body, secret)) {
+        timingLog(`webhook ${event}: completed ${Date.now() - firedAt}ms after firing (attempt ${attempt})`);
+        return true;
+      }
       console.error(`[webhook] ${event} delivery failed (attempt ${attempt}): non-OK response`);
     } catch (err) {
       console.error(`[webhook] ${event} delivery failed (attempt ${attempt}): ${err.message}`);
     }
   }
+  timingLog(`webhook ${event}: gave up ${Date.now() - firedAt}ms after firing`);
   return false;
 }
 

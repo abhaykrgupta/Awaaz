@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { connectSocket, disconnectSocket, sendAudioChunk, sendLatency } from '../lib/socket';
 import { startMicCapture, createPlaybackQueue } from '../lib/audio';
-import { createLatencyTracker, BARGE_IN_RMS_THRESHOLD } from '../lib/latency';
+import { createLatencyTracker } from '../lib/latency';
 import { createConversationTracker } from '../lib/conversation';
 import { formatSeconds } from '../lib/format';
 import RolePicker from '../components/RolePicker';
@@ -12,9 +12,6 @@ import ConversationView from '../components/ConversationView';
 import DebugPanel from '../components/DebugPanel';
 
 const MAX_LOG_ENTRIES = 50;
-// Keeps the mic muted (below the barge-in threshold) for a short tail after agent audio
-// stops, since speaker echo can still be bouncing around the room for a moment after.
-const POST_AGENT_MUTE_MS = 800;
 
 const EXAMPLE_PROMPTS = {
   store: ['Dryer mein E4 error aa raha hai', 'Detergent aur hangers order karna hai', 'Machine se dhuan aa raha hai'],
@@ -57,8 +54,6 @@ export default function Store() {
   const playbackRef = useRef(null);
   const conversationViewRef = useRef(null);
   const ringRef = useRef(null);
-  const agentSpeakingRef = useRef(false);
-  const agentSpeechEndedAtRef = useRef(null);
 
   const [conversation] = useState(() => createConversationTracker({ onChange: setMessages }));
   const [latencyTracker] = useState(() =>
@@ -151,37 +146,18 @@ export default function Store() {
     setMicSpeaking(false);
     setThinking(false);
     setAgentSpeaking(false);
-    agentSpeakingRef.current = false;
-    agentSpeechEndedAtRef.current = null;
     ringRef.current?.style.setProperty('--level', '0');
   };
 
   const startMic = async () => {
     if (stopMicRef.current) return;
     playbackRef.current = createPlaybackQueue({
-      onActivityChange: (active) => {
-        agentSpeakingRef.current = active;
-        if (!active) agentSpeechEndedAtRef.current = performance.now();
-        setAgentSpeaking(active);
-      },
+      onActivityChange: setAgentSpeaking,
     });
     try {
       stopMicRef.current = await startMicCapture(({ data, rms }) => {
-        const withinMuteWindow =
-          agentSpeakingRef.current ||
-          (agentSpeechEndedAtRef.current !== null &&
-            performance.now() - agentSpeechEndedAtRef.current < POST_AGENT_MUTE_MS);
-
-        // Echo off laptop speakers sits below the barge-in bar — don't even forward that
-        // audio to the server, so Gemini never gets a chance to "hear" its own voice.
-        if (!withinMuteWindow || rms >= BARGE_IN_RMS_THRESHOLD) {
-          sendAudioChunk(wsRef.current, data);
-        }
-
-        // Same mute window (not just "is audio playing right now") also raises the bar for
-        // the placeholder/"Hearing you" detection below, so the post-speech echo tail can't
-        // trigger it either.
-        latencyTracker.handleMicLevel(rms, { agentSpeaking: withinMuteWindow });
+        sendAudioChunk(wsRef.current, data);
+        latencyTracker.handleMicLevel(rms);
         ringRef.current?.style.setProperty('--level', String(Math.min(1, rms * 8)));
       });
     } catch (err) {

@@ -1,8 +1,4 @@
 const SPEECH_RMS_THRESHOLD = 0.02;
-// While agent audio is playing, speaker bleed picked up by the mic can otherwise look like
-// speech — require a much louder signal before treating it as a deliberate barge-in. Exported
-// so Store.jsx can gate what it even sends to the server using the same bar.
-export const BARGE_IN_RMS_THRESHOLD = 0.08;
 const SILENCE_HOLD_MS = 500;
 // A single loud spike (a click, a cough) shouldn't count as the user starting to talk — only
 // RMS that stays above the threshold continuously for this long confirms real speech.
@@ -19,11 +15,10 @@ export function createLatencyTracker({ onLatency, onSpeakingChange, onThinkingCh
   let awaitingAgentAudio = false;
   let skipNext = false;
 
-  function handleMicLevel(rms, { agentSpeaking = false } = {}) {
-    const threshold = agentSpeaking ? BARGE_IN_RMS_THRESHOLD : SPEECH_RMS_THRESHOLD;
+  function handleMicLevel(rms) {
     const now = performance.now();
 
-    if (rms >= threshold) {
+    if (rms >= SPEECH_RMS_THRESHOLD) {
       silenceStartedAt = null;
 
       if (speaking) return;
