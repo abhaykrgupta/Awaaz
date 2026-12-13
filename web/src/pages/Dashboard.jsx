@@ -42,8 +42,16 @@ export default function Dashboard() {
         {!metricsError && metrics && (
           <>
             <KpiCard label="Self-serve rate" value={formatPercent(metrics.selfServeRate)} />
-            <KpiCard label="Avg latency" value={metrics.avgLatencyMs != null ? formatSeconds(metrics.avgLatencyMs) : null} />
-            <KpiCard label="p90 latency" value={metrics.p90LatencyMs != null ? formatSeconds(metrics.p90LatencyMs) : null} />
+            <KpiCard
+              label="Avg latency"
+              value={metrics.avgLatencyMs != null ? formatSeconds(metrics.avgLatencyMs) : null}
+              title="Detected end of speech to first audio chunk, averaged across logged interactions — a browser-side estimate, not a server round-trip time."
+            />
+            <KpiCard
+              label="p90 latency"
+              value={metrics.p90LatencyMs != null ? formatSeconds(metrics.p90LatencyMs) : null}
+              title="Detected end of speech to first audio chunk, 90th percentile across logged interactions."
+            />
             <KpiCard label="Open tickets" value={metrics.openTickets} />
             <KpiCard label="Orders today" value={metrics.ordersToday} />
             <KpiCard label="Callbacks" value={metrics.handoffCount} />

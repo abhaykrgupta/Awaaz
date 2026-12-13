@@ -32,7 +32,12 @@ export default function ConversationView({ messages, containerRef }) {
             )}
           </p>
           {m.role === 'agent' && m.latencyMs !== undefined && (
-            <span className="bubble-latency">{formatSeconds(m.latencyMs)}</span>
+            <span
+              className="bubble-latency"
+              title="Detected end of speech to first audio chunk of this reply"
+            >
+              {formatSeconds(m.latencyMs)}
+            </span>
           )}
           {m.role === 'agent' && m.sources?.length > 0 && (
             <div className="bubble-sources">

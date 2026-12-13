@@ -1,0 +1,22 @@
+[
+  { "question": "Dryer mein E1 error aa raha hai, door band hai phir bhi, kya karein?", "expectedTitle": "Dryer Manual" },
+  { "question": "ड्रायर गरम नहीं हो रहा, कपड़े गीले रह जाते हैं पूरा साइकिल चलने के बाद भी", "expectedTitle": "Dryer Manual" },
+  { "question": "Dryer control board shows E6 after a restart, what should I check?", "expectedTitle": "Dryer Manual" },
+  { "question": "Washer se paani leak ho raha hai wash cycle ke time, kya wajah ho sakti hai?", "expectedTitle": "Washer Troubleshooting" },
+  { "question": "वॉशर में पानी भरा रह गया है, साइकिल बीच में ही रुक गई", "expectedTitle": "Washer Troubleshooting" },
+  { "question": "Washer door isn't unlocking after the cycle ended and the customer is waiting", "expectedTitle": "Washer Troubleshooting" },
+  { "question": "Boiler start karne se pehle kya karna hota hai aur pressure kitna hona chahiye?", "expectedTitle": "Ironing Boiler SOP" },
+  { "question": "बॉयलर का प्रेशर गेज 3.5 बार दिखा रहा है, अभी क्या करें?", "expectedTitle": "Ironing Boiler SOP" },
+  { "question": "How often should we run a descaling cycle on the ironing boiler?", "expectedTitle": "Ironing Boiler SOP" },
+  { "question": "Heavily soiled load ke liye ek kilo kapde par kitna detergent dalna hai?", "expectedTitle": "Chemical Usage SOP" },
+  { "question": "खून का धब्बा साफ़ करने के लिए कौन सा स्प्रे और किस पानी से इस्तेमाल करें?", "expectedTitle": "Chemical Usage SOP" },
+  { "question": "Can bleach and rust remover be stored next to each other on the same shelf?", "expectedTitle": "Chemical Usage SOP" },
+  { "question": "25 percent discount dene ke liye POS manager PIN kyun maangta hai?", "expectedTitle": "POS Software FAQ" },
+  { "question": "बिल को आधा कैश और आधा यूपीआई में कैसे स्प्लिट करें POS पर?", "expectedTitle": "POS Software FAQ" },
+  { "question": "What should we do if the Z-report fails to upload to HQ at daily closing?", "expectedTitle": "POS Software FAQ" },
+  { "question": "Naye staff ko certified hone se pehle kya kya steps complete karne padte hain?", "expectedTitle": "Training Policy" },
+  { "question": "नया POS सॉफ्टवेयर अपडेट आया है, क्या स्टाफ को दोबारा ट्रेनिंग चाहिए?", "expectedTitle": "Training Policy" },
+  { "question": "How do we request training for a staff member moving into machine operation?", "expectedTitle": "Training Policy" },
+  { "question": "Receipt printer subah se offline dikha raha hai, kuch bhi print nahi hua", "expectedTitle": "Past WhatsApp Fixes" },
+  { "question": "We only have one drum of bleach left in store, is it fine to keep using it without reordering yet?", "expectedTitle": "Past WhatsApp Fixes" }
+]

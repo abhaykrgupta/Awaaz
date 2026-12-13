@@ -1,3 +1,5 @@
+import { timingLog } from '../timing.js';
+
 const TIMEOUT_MS = 5000;
 
 // Any team name works: slugify it and look up TELEGRAM_CHAT_<SLUG>, falling back to
@@ -29,6 +31,8 @@ export function sendTeamMessage(team, text) {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const firedAt = Date.now();
+  timingLog(`telegram sendMessage (${team}): fired (not awaited by caller)`);
 
   return fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
@@ -41,6 +45,7 @@ export function sendTeamMessage(team, text) {
         console.error(`[telegram] sendMessage failed (${res.status}): ${await res.text()}`);
         return false;
       }
+      timingLog(`telegram sendMessage (${team}): completed ${Date.now() - firedAt}ms after firing`);
       return true;
     })
     .catch((err) => {

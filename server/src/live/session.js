@@ -15,6 +15,7 @@ import { getMetricsSummary } from '../tools/getMetricsSummary.js';
 import { getCatalog } from '../tools/getCatalog.js';
 import { updateOrderDraft } from '../tools/updateOrderDraft.js';
 import { getOrderDraft } from '../tools/getOrderDraft.js';
+import { timingLog } from '../timing.js';
 
 const ai = createGenAIClient({ httpOptions: { apiVersion: 'v1beta' } });
 
@@ -64,6 +65,8 @@ export async function createLiveSession({ onEvent, storeId, role }) {
     pendingUserTranscript: '',
     lastReadback: null,
     lastActivityAt: Date.now(),
+    awaitingPostToolAudio: false,
+    postToolRespondedAt: null,
   };
 
   function consumeLatency() {
@@ -180,7 +183,13 @@ function handleMessage(msg, session, onEvent, context, sessionState) {
     }
 
     for (const part of sc.modelTurn?.parts ?? []) {
-      if (part.inlineData?.data) onEvent({ type: 'audio', data: part.inlineData.data });
+      if (part.inlineData?.data) {
+        onEvent({ type: 'audio', data: part.inlineData.data });
+        if (sessionState.awaitingPostToolAudio) {
+          timingLog(`sendToolResponse -> first audio chunk: ${Date.now() - sessionState.postToolRespondedAt}ms`);
+          sessionState.awaitingPostToolAudio = false;
+        }
+      }
     }
     if (sc.turnComplete) {
       onEvent({ type: 'turn_complete' });
@@ -198,10 +207,15 @@ function handleMessage(msg, session, onEvent, context, sessionState) {
 }
 
 async function handleToolCall(toolCall, session, onEvent, context, sessionState) {
+  const t0 = Date.now();
+  const names = (toolCall.functionCalls ?? []).map((c) => c.name).join(', ');
   const functionResponses = await Promise.all(
     (toolCall.functionCalls ?? []).map((call) => runTool(call, onEvent, context, sessionState)),
   );
+  timingLog(`toolCall received -> sendToolResponse [${names}]: ${Date.now() - t0}ms`);
   session.sendToolResponse({ functionResponses });
+  sessionState.awaitingPostToolAudio = true;
+  sessionState.postToolRespondedAt = Date.now();
 }
 
 // Each handler receives (args, context, sessionState, onEvent) and returns the tool's result
@@ -266,7 +280,9 @@ async function runTool(call, onEvent, context, sessionState) {
     return { id: call.id, name: call.name, response: { output: result } };
   }
 
+  const handlerStart = Date.now();
   const result = await handler(args, context, sessionState, onEvent);
+  timingLog(`  handler ${call.name}: ${Date.now() - handlerStart}ms`);
   if (CONFIRM_GATED_TOOLS.has(call.name)) {
     sessionState.lastReadback = result?.status === 'needs_confirmation' ? result.readback : null;
   }

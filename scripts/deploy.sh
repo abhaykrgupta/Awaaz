@@ -79,6 +79,9 @@ fi
 if sync_secret TELEGRAM_BOT_TOKEN false; then
   SECRET_PAIRS+=("TELEGRAM_BOT_TOKEN=TELEGRAM_BOT_TOKEN:latest")
 fi
+if sync_secret TICKET_WEBHOOK_SECRET false; then
+  SECRET_PAIRS+=("TICKET_WEBHOOK_SECRET=TICKET_WEBHOOK_SECRET:latest")
+fi
 
 echo "==> Building plain env vars from .env"
 ENV_PAIRS=("DB_DRIVER=memory" "NODE_ENV=production")
@@ -92,6 +95,8 @@ add_env_from_dotenv() {
 }
 add_env_from_dotenv LIVE_MODEL
 add_env_from_dotenv EMBED_MODEL
+add_env_from_dotenv MAX_SESSIONS
+add_env_from_dotenv MAX_SESSION_MINUTES
 add_env_from_dotenv GOOGLE_GENAI_USE_VERTEXAI
 add_env_from_dotenv GOOGLE_CLOUD_PROJECT
 add_env_from_dotenv GOOGLE_CLOUD_LOCATION
@@ -103,6 +108,7 @@ add_env_from_dotenv TELEGRAM_CHAT_SOFTWARE
 add_env_from_dotenv TELEGRAM_CHAT_DEFAULT
 add_env_from_dotenv ONBOARDING_SHEET_ID
 add_env_from_dotenv ONBOARDING_SHEET_GID
+add_env_from_dotenv TICKET_WEBHOOK_URL
 
 join_with() {
   local IFS="$1"

@@ -1,6 +1,7 @@
-const MAX_SESSIONS = Number(process.env.MAX_SESSIONS) || 3;
-const MAX_SESSIONS_PER_IP = 1;
-const MAX_NEW_SESSIONS_PER_IP_PER_HOUR = 10;
+const MAX_SESSIONS = Number(process.env.MAX_SESSIONS) || 5;
+// Judges/testers are likely to share one office network, so the per-IP caps stay above 1.
+const MAX_SESSIONS_PER_IP = 2;
+const MAX_NEW_SESSIONS_PER_IP_PER_HOUR = 30;
 const HOUR_MS = 60 * 60 * 1000;
 
 let activeTotal = 0;

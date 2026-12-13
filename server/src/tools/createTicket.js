@@ -1,5 +1,6 @@
 import { tickets, interactions, stores } from '../db/index.js';
 import { notifyTicketCreated } from '../notify/telegram.js';
+import { webhookTicketCreated } from '../notify/webhook.js';
 
 const TEAMS = ['tech', 'supply', 'design', 'training', 'software'];
 const PRIORITIES = ['low', 'medium', 'high'];
@@ -20,7 +21,9 @@ export async function createTicket({ team, category, summary, priority, confirme
   if (confirmed !== true) return { status: 'needs_confirmation', readback };
 
   const ticket = await tickets.create({ storeId, team, category, summary, priority });
-  notifyTicketCreated(ticket, await stores.get(storeId));
+  const store = await stores.get(storeId);
+  notifyTicketCreated(ticket, store);
+  webhookTicketCreated(ticket, store);
   await interactions.log({
     storeId,
     query: summary,

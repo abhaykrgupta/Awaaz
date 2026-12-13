@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { stores, tickets, orders, interactions } from '../db/index.js';
 import { findSku } from '../tools/catalog.js';
 import { notifyTicketStatusChanged } from '../notify/telegram.js';
+import { webhookTicketStatusChanged } from '../notify/webhook.js';
 import { getOnboardingStatus } from '../tools/onboarding.js';
 import { computeMetrics } from '../tools/getMetricsSummary.js';
 
@@ -66,7 +67,11 @@ router.patch('/tickets/:id', async (req, res) => {
   const updated = await tickets.update(req.params.id, patch);
   if (!updated) return res.status(404).json({ error: 'Ticket not found' });
 
-  if (patch.status) notifyTicketStatusChanged(updated, await stores.get(updated.storeId));
+  if (patch.status) {
+    const store = await stores.get(updated.storeId);
+    notifyTicketStatusChanged(updated, store);
+    webhookTicketStatusChanged(updated, store);
+  }
 
   res.json(updated);
 });

@@ -15,8 +15,9 @@ No `create` route — stores are seeded, not created at runtime.
 `handoff` (bool), `createdAt`, `resolvedAt`.
 
 ### orders
-`orderId` (e.g. `O-1001`), `storeId`, `items: [{sku, name, qty}]`,
-`status` (`placed|dispatched|delivered`), `createdAt`.
+`orderId` (e.g. `O-1001`), `storeId`, `items: [{sku, name, qty}]`, `status`, `createdAt`.
+Only `placed` is ever set today — `dispatched`/`delivered` are roadmap, not implemented
+(nothing in the code transitions an order out of `placed`).
 
 ### interactions
 `interactionId` (e.g. `INT-1001`), `storeId`, `query`, `language`,

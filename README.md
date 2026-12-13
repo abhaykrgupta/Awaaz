@@ -7,73 +7,93 @@ Built for the "Build with Google Gemini" hackathon (Voice-Powered Enterprise Kno
 Decision Agent).
 
 - Live demo: [https://awaaz-998970372564.asia-south1.run.app](https://awaaz-998970372564.asia-south1.run.app)
-  — add `/store` for the voice UI, `/dashboard` for the HQ view. Use headphones; allow mic access.
-- Demo video: _add link_
-- Prototype deck: _add link_
-- Screenshot: `assets/screenshot.png` _(add it)_
+  — `/store` for the voice UI, `/dashboard` for the HQ view.
+- Demo video: [https://youtu.be/czl7iTWQCkM](https://youtu.be/czl7iTWQCkM)
+- GitHub: [https://github.com/abhaykrgupta/Awaaz](https://github.com/abhaykrgupta/Awaaz)
 
-## Quick start (fork & run)
+## Why I built this
+
+_Add your own note here — what made you want to build this, in your own words._
+
+## Try the live demo in 1 minute
+
+- Use headphones, allow mic access, pick a role and store on `/store`, tap the mic once, and talk.
+- Interrupt Awaaz anytime by speaking over it — it stops and listens.
+- Before it actually creates anything (ticket, order, callback, nudge), it reads back what it's
+  about to do and waits for a clear "haan" / "yes."
+- Open `/dashboard` in a new tab to watch tickets/orders land live. Leaving `/store` mid-call
+  warns you first, with that same "open in a new tab" option instead of ending the call.
+
+Try saying, as store staff: "Dryer mein E4 error aa raha hai" · "Detergent aur hangers order
+karna hai" · "Machine se dhuan aa raha hai"
+
+Try saying, as the COO: "Store 460 ka status kya hai?" · "Kitne open tickets hain?" ·
+"Self-serve rate kya hai?"
+
+It's a shared demo, so you may hit a limit (`sessionLimiter.js`, `session.js`):
+
+| Limit | What you'll see |
+|---|---|
+| 5 sessions running server-wide | "Awaaz is busy right now — please try again in a minute." |
+| 2 concurrent sessions per IP | "You already have an active session. Please finish that one before starting another." |
+| 30 new sessions per IP/hour | "Too many connection attempts from this network. Please try again later." |
+| 5 minutes per call | "Session time limit reached — ending this call now. Call back anytime." |
+| 60s of silence | "Ending this session after a minute of silence — call back anytime." |
+
+## Quick start (fork & run locally)
 
 Prerequisites: Node 22.
 
 ```bash
-git clone <your-fork-url>
+git clone https://github.com/abhaykrgupta/Awaaz.git
 cd Awaaz
 npm install
 npm install --prefix web
 cp .env.example .env
 ```
 
-Open `.env` and fill in what you need. **The only variable required to run at all is
-`GEMINI_API_KEY`** — everything else has a working default or is optional.
+**Only `GEMINI_API_KEY` is required** — everything else below has a working default or is optional.
 
 | Variable | Required? | What it does | Where to get it |
 |---|---|---|---|
 | `GEMINI_API_KEY` | **Required** | Gemini Live + embeddings access | [Google AI Studio](https://aistudio.google.com) → Get API key |
-| `LIVE_MODEL` | Optional, defaulted | Gemini Live model id for the voice session | Pre-filled in `.env.example` |
+| `LIVE_MODEL` | Optional, defaulted | Gemini Live model id | Pre-filled in `.env.example` |
 | `EMBED_MODEL` | Optional, defaulted | Gemini embedding model id for KB search | Pre-filled in `.env.example` |
 | `PORT` | Optional, default `8080` | Server port | — |
+| `MAX_SESSIONS` | Optional, default `5` | Max concurrent Gemini Live sessions server-wide | — |
+| `MAX_SESSION_MINUTES` | Optional, default `5` | Hard cap on one voice session's length | — |
 | `DB_DRIVER` | Optional, default `memory` | `memory` (resets on restart) or `firestore` | — |
 | `GCP_PROJECT_ID` | Optional | Firestore project id | Only needed if `DB_DRIVER=firestore` |
-| `TELEGRAM_BOT_TOKEN` | Optional | Enables HQ notifications | [@BotFather](https://t.me/BotFather) on Telegram |
-| `TELEGRAM_CHAT_TECH` / `_SUPPLY` / `_DESIGN` / `_TRAINING` / `_SOFTWARE` | Optional | Per-team chat id for routing | `npm run tg:ids` after adding the bot to each chat |
-| `TELEGRAM_CHAT_DEFAULT` | Optional | Fallback chat id | Same as above |
-| `ONBOARDING_SHEET_ID` | Optional | COO onboarding tracker | The id segment in the Google Sheet's URL |
-| `ONBOARDING_SHEET_GID` | Optional, default `0` | Which tab of the sheet | The `gid=` value in the sheet tab's URL |
+| `TELEGRAM_BOT_TOKEN` | Optional | Enables HQ notifications | [@BotFather](https://t.me/BotFather) |
+| `TELEGRAM_CHAT_TECH` / `_SUPPLY` / `_DESIGN` / `_TRAINING` / `_SOFTWARE` / `_DEFAULT` | Optional | Per-team (and fallback) chat id | `npm run tg:ids` |
+| `ONBOARDING_SHEET_ID` / `_GID` | Optional, `_GID` default `0` | COO onboarding tracker sheet + tab | From the Sheet's URL |
+| `TICKET_WEBHOOK_URL` | Optional | Enables the outbound ticket/order webhook | Your own endpoint — see Integrations |
+| `TICKET_WEBHOOK_SECRET` | Optional | Sent as the `X-Webhook-Secret` header | Any random string you also check |
+| `GOOGLE_GENAI_USE_VERTEXAI` | Optional, default `false` | Vertex AI instead of a Gemini API key | — |
+| `GOOGLE_CLOUD_PROJECT` / `GOOGLE_CLOUD_LOCATION` | Optional | GCP project/region for Vertex AI | Only needed if the above is `true` |
 
-Start the server and the web app in two terminals:
+Optional Firestore instead of in-memory: `DB_DRIVER=firestore` + `GCP_PROJECT_ID`,
+`gcloud auth application-default login`, then `npm run seed` (`server/src/db/README.md` has
+the full schema).
 
 ```bash
 npm run dev       # server on http://localhost:8080
 npm run dev:web   # Vite dev server, usually http://localhost:5173
 ```
 
-Open the Vite URL, then `/store` (store staff voice UI) or `/dashboard` (HQ dashboard). On
-`/store`, try saying:
+Open the Vite URL, then `/store` or `/dashboard`.
 
-- "Dryer error E4 check kaise karein?"
-- "Bleach 10L order karna hai"
-- "Washer 1 leak kar raha hai"
-
-### Optional: Telegram
-
-Create a bot with [@BotFather](https://t.me/BotFather) and copy its token into
-`TELEGRAM_BOT_TOKEN`. Add the bot to each HQ team's Telegram chat, then run `npm run tg:ids` to
-print recent chats and their ids and copy each into `TELEGRAM_CHAT_<TEAM>`. Run `npm run tg:test`
-to confirm it works.
-
-### Optional: Google Sheet (COO onboarding tools)
-
-Create a sheet with columns `storeId, storeName, city, step, ownerTeam, status, pendingSince,
-notes`, and share it as "anyone with the link can view" — `server/src/tools/onboarding.js`
-fetches it as a public CSV. Copy the sheet id and the tab's `gid` from its URL into
-`ONBOARDING_SHEET_ID` / `ONBOARDING_SHEET_GID`.
-
-### Optional: Firestore
-
-`gcloud auth application-default login`, create a Firestore database (Native mode) in a GCP
-project, then set `DB_DRIVER=firestore` and `GCP_PROJECT_ID=<your-project-id>` in `.env`. Run
-`npm run seed` to populate sample data (in-memory mode seeds itself instead).
+| Script | What it does |
+|---|---|
+| `npm run dev` | Server locally, auto-restart on file changes |
+| `npm run dev:web` | Vite dev server (proxies `/api` and `/ws` to `:8080`) |
+| `npm run build` | Builds the React app into `web/dist` — what the Docker image serves |
+| `npm start` | Runs the server against the built `web/dist` (production mode) |
+| `npm run ingest` | Re-embeds `kb/*.md` into `server/src/kb/index.json` after editing the KB |
+| `npm run seed` | Seeds Firestore (no-op in memory mode, which seeds itself) |
+| `npm run eval` | KB retrieval accuracy eval (`scripts/eval-kb.js`) — see Results below |
+| `npm run tg:ids` | Prints recent Telegram chat ids to copy into `.env` |
+| `npm run tg:test` | Sends one test message to `TELEGRAM_CHAT_DEFAULT` |
 
 ## The problem
 
@@ -81,41 +101,38 @@ Multi-store franchise networks mostly run frontline support through one WhatsApp
 store, with every HQ team head sitting in all of them. Messages are unstructured text, so the
 same question gets asked repeatedly, nothing routes to the right team automatically, and
 nothing is tracked once sent — an urgent machine fault can sit buried under chit-chat for hours.
-On top of that, the manuals staff need are written in English, while staff speak Hindi or
-Hinglish on the floor, so existing knowledge often doesn't reach the people who need it. This
-repo demos the idea on a laundry franchise with about 900 stores (all names, SKUs, and store
-data are made up).
+The manuals staff need are written in English, while staff speak Hindi or Hinglish on the
+floor, so existing knowledge often doesn't reach the people who need it. This repo demos the
+idea on a laundry franchise with about 900 stores (all names, SKUs, and store data are made up).
 
-## Why I built this
+## The solution — what's built
 
-_Add your own note here — what made you want to build this, in your own words._
-
-## The solution — what I built
-
-- **Real-time voice with interruption** — mic audio streams to a Gemini Live session over
-  WebSocket; the server's `interrupted` event tells the browser to clear its playback queue the
-  instant the user talks over the agent (`server/src/live/session.js`, `web/src/lib/audio.js`).
-- **Hinglish / Hindi / English** — the system prompt makes the agent match the user's language
-  and script on every turn, not just the first one (`server/src/agent/prompt.js`).
+- **Real-time voice with interruption** — mic audio streams continuously to Gemini Live over
+  WebSocket; when Gemini detects you talking over it, it sends `interrupted` and the browser
+  clears its playback queue (`server/src/live/session.js`, `web/src/lib/audio.js`).
+- **Hinglish / Hindi / English, one fixed voice** — the prompt makes the agent match the
+  user's language and script every turn, in grammar consistent with its one pinned voice
+  ("Puck") (`server/src/agent/prompt.js`, `session.js`).
 - **Cross-language retrieval with citations** — `search_knowledge` always queries in English
-  against embedded English SOPs, and the agent must name its source (e.g. "dryer manual, page
-  3") before answering, never inventing a fix (`server/src/kb/search.js`).
-- **Actions** — tickets, supply orders, human callbacks, and COO nudges are real writes to the
-  database that also notify the right HQ team on Telegram (`server/src/tools/`).
-- **Spoken read-back before every action** — ticket/order/callback/nudge tools return
-  `needs_confirmation` with a readback first, and only create something once called again with
-  `confirmed: true`.
+  against embedded English SOPs; the agent must cite its source (e.g. "dryer manual, page 3")
+  and never invents a fix (`server/src/kb/search.js`).
+- **Actions with confirm-then-act and guards** — tickets, orders, callbacks, and nudges are
+  real DB writes, gated behind a spoken readback + confirmation, an echo guard, and a safety
+  bypass — see Safety and abuse protection below (`server/src/tools/`, `session.js`).
 - **Human hand-off** — `request_human_callback` opens a high-priority ticket with
   `handoff: true` and notifies HQ immediately, for anger, policy questions, or a KB search that
   found nothing twice in a row.
-- **Safety handling** — on a hazard, the agent gives safety instructions first, then calls the
-  callback tool with `confirmed: true` right away, the one case that skips the read-back step.
-- **Visible latency** — the browser shows a live "last / avg" badge timed from end-of-speech to
-  first audio chunk; the same samples roll into avg/p90 on the dashboard (`web/src/lib/latency.js`).
-- **HQ dashboard** — KPI cards, tickets/orders panels, and a live interaction feed, polling the
-  same REST API the voice agent's tools use (`web/src/pages/Dashboard.jsx`).
-- **COO onboarding view** — a COO can ask by voice which new-store step is stuck and nudge the
-  owning team, and see the same data as a table on the dashboard (`OnboardingPanel.jsx`).
+- **Visible, honestly-labeled latency** — a live "last / avg" badge timed from detected
+  end-of-speech to the agent's first audio chunk, with a tooltip noting it's a browser-side
+  estimate, not a server round-trip (`web/src/lib/latency.js`).
+- **Abuse protection** — session, per-IP, and request-rate limits — see below.
+- **HQ dashboard** — KPI cards, tickets/orders panels, onboarding status, and a live
+  interaction feed, polling the same REST API the voice tools use (`web/src/pages/Dashboard.jsx`).
+- **COO onboarding view** — ask by voice which new-store step is stuck and nudge the owning
+  team; same data as a table on the dashboard (`OnboardingPanel.jsx`).
+- **Leave-call warning** — navigating away from `/store` or closing/refreshing mid-call warns
+  first, with options to stay, end the call and go, or open the dashboard in a new tab instead
+  (`web/src/pages/Store.jsx`).
 
 ### Example conversations
 
@@ -161,7 +178,8 @@ flowchart LR
   Server --> Tools["Tool handlers<br/>server/src/tools"]
   Tools --> DB["DB repo layer<br/>memory or Firestore"]
   Tools --> Sheet["Google Sheet (CSV)<br/>onboarding tracker"]
-  Tools --> Telegram["Telegram Bot API"]
+  Tools --> Telegram["Telegram Bot API<br/>per-team chat"]
+  Tools --> Webhook["Outbound webhook<br/>TICKET_WEBHOOK_URL"]
   Server -- "audio + text + action events" --> Browser
   DB --> REST["REST API /api/*"]
   REST --> Dashboard["HQ Dashboard (React)"]
@@ -169,20 +187,13 @@ flowchart LR
 
 **One voice turn, step by step:**
 
-1. The browser records the mic, converts it to 16kHz PCM, and streams base64 chunks over the
-   `/ws` WebSocket (`web/src/lib/audio.js`).
-2. The server forwards audio into a per-connection Gemini Live session carrying a role-specific
-   system prompt and tool list (`server/src/live/session.js`).
-3. For an SOP question, Gemini calls `search_knowledge`, which embeds the query and ranks it
-   against the pre-embedded KB (`server/src/kb/search.js`).
-4. For an action, Gemini calls a tool like `create_ticket`; the handler validates, checks for a
-   confirm step, and writes through the DB repo layer.
-5. On an actual create, the tool fires a Telegram message to the owning team
-   (`server/src/notify/telegram.js`) — fire-and-forget, never blocking the voice reply.
-6. The result goes back to Gemini, which replies with audio plus short text events the browser
-   renders as chat bubbles and action cards.
-7. The same REST endpoints behind these tools (`server/src/routes/index.js`) also feed the HQ
-   dashboard, polling every few seconds.
+1. Browser records the mic, converts to 16kHz PCM, streams base64 chunks over `/ws` (`web/src/lib/audio.js`).
+2. Server forwards audio into a per-connection Gemini Live session with a role-specific prompt and tool list (`session.js`).
+3. For an SOP question, Gemini calls `search_knowledge`, which embeds the query and ranks it against the pre-embedded KB (`kb/search.js`).
+4. For an action, Gemini calls a tool like `create_ticket`; the handler validates, checks the confirm step, writes through the DB repo layer.
+5. On a create or status change, the tool fires Telegram and, if configured, the webhook — both fire-and-forget, never blocking the reply.
+6. The result goes back to Gemini, which replies with audio plus text events the browser renders as bubbles and action cards.
+7. The same REST endpoints behind these tools (`server/src/routes/index.js`) also feed the dashboard, polling every few seconds.
 
 ### The 13 tools
 
@@ -193,130 +204,199 @@ Split into a store tool set and a smaller COO tool set (`server/src/agent/tools.
 | `search_knowledge` | Store | Embeds the query and returns the top 3 KB chunks by cosine similarity | Read-only; model must cite the returned source |
 | `create_ticket` | Store | Creates a ticket routed to an HQ team | Confirmation read-back + duplicate check (same category, same store, within 24h) |
 | `get_catalog` | Store | Lists chemical/consumable products with units and limits | Read-only |
-| `update_order_draft` | Store | Adds/removes/sets items in the store's in-progress order draft | Validation — resolves item name/alias/typo via `catalog.js`, enforces `maxQtyPerOrder` per item |
+| `update_order_draft` | Store | Adds/removes/sets items in the store's in-progress order draft | Validation — resolves item name/alias/typo via `catalog.js`, enforces `maxQtyPerOrder` |
 | `get_order_draft` | Store | Returns the current draft | Read-only; acts as the agent's memory of the order so far |
 | `place_supply_order` | Store | Places the current draft as a real order, then clears it | Confirmation read-back; rejects if the draft is empty |
 | `get_ticket_status` | Store | Returns this store's open/assigned tickets | Read-only |
 | `log_outcome` | Store | Records whether a KB answer actually solved the issue | Validation — outcome must be `self_served` or `unresolved` |
-| `request_human_callback` | Store | Escalates to a human: high-priority ticket with `handoff: true`, immediate HQ notification | Confirmation read-back, except `reason: "safety"` which bypasses confirmation and fires immediately |
-| `get_onboarding_status` | COO | Reads the onboarding Google Sheet; returns one store's blocking step or every store with a pending step | Read-only; returns known store IDs on a not-found lookup |
-| `nudge_team` | COO | Sends a Telegram reminder to the team that owns a stuck onboarding step | Confirmation read-back; rejects if the step doesn't exist or is already done |
+| `request_human_callback` | Store | Escalates to a human: high-priority ticket with `handoff: true`, immediate HQ notification | Confirmation read-back, except `reason: "safety"` — bypasses confirmation, fires immediately |
+| `get_onboarding_status` | COO | Reads the onboarding sheet; one store's blocking step, or every store with a pending step | Read-only; returns known store IDs on a not-found lookup |
+| `nudge_team` | COO | Sends a Telegram reminder to the team owning a stuck onboarding step | Confirmation read-back; rejects if the step doesn't exist or is already done |
 | `list_tickets` | COO | Lists tickets across stores, filtered by status/team/store | Validation — filters checked against fixed enums |
 | `get_metrics_summary` | COO | Self-serve rate, ticket rate, callback count, avg/p90 latency, open tickets, orders today | Read-only; same function backs `GET /api/metrics` |
 
 ### Data model
 
-Entities live behind one repository interface (`server/src/db/index.js`), either in-process
-(`memory.js`) or in Firestore (`firestore.js`) — see `server/src/db/README.md` for the full
-schema.
+One repository interface (`server/src/db/index.js`), in-process (`memory.js`) or Firestore
+(`firestore.js`) — full schema in `server/src/db/README.md`.
 
 - **stores** — `storeId, name, city, ownerName`. Seeded, not created at runtime.
 - **tickets** — `ticketId, storeId, team, category, summary, priority, status, handoff, createdAt, resolvedAt`.
-- **orders** — `orderId, storeId, items: [{sku, name, qty}], status, createdAt`.
+- **orders** — `orderId, storeId, items: [{sku, name, qty}], status, createdAt`. Only `placed`
+  is ever set today — no code transitions an order further.
 - **interactions** — `interactionId, storeId, query, language, outcome, sources, latencyMs, createdAt`.
 - **orderDrafts** — one in-progress cart per `storeId`, built up across turns, cleared on placing.
 
-### Metrics
+### Safety and abuse protection
 
-`server/src/tools/getMetricsSummary.js` computes these from the `interactions` log, shared by
-the `get_metrics_summary` voice tool and `GET /api/metrics`. **Self-serve rate** is the share of
-logged interactions with outcome `self_served` (user confirmed the KB answer fixed it).
-**Latency** is timed in the browser from end-of-speech (mic volume drop) to the agent's first
-audio chunk (`web/src/lib/latency.js`), sent to the server per-turn, and reported as avg/p90.
+- **Confirm-then-act** — `create_ticket`, `place_supply_order`, `request_human_callback`,
+  `nudge_team` all require a readback, then a second call with `confirmed: true`
+  (`CONFIRM_GATED_TOOLS`, `session.js`).
+- **Echo guard** — before honoring `confirmed: true`, checks whether the mic transcript since
+  the readback is mostly just the readback echoed back (TTS bleeding into the mic), and refuses
+  to count that as a real "yes" (`isEchoOfReadback`, `session.js`).
+- **Safety bypass** — `request_human_callback` with `reason: "safety"` skips the confirm step
+  and fires immediately, by design (`requestHumanCallback.js`).
+- **Session limits** — `MAX_SESSIONS` (default 5) server-wide, 2 concurrent per IP, 30 new
+  sessions per IP/hour (`sessionLimiter.js`); each call capped at `MAX_SESSION_MINUTES`
+  (default 5) and auto-ends after 60s of silence (`session.js`).
+- **Rate limiting** — `/api/*` POST/PATCH capped at 30 per IP per minute, in-memory per
+  instance (`rateLimiter.js`).
 
-_Add your real numbers here once you've run a demo session and checked the dashboard._
+## Integrations
+
+**Telegram per-team alerts** — `telegram.js` messages the right team's chat on ticket created,
+order placed, callback requested, or ticket status changed. Chat id resolves from the team name
+(`TELEGRAM_CHAT_<TEAM>`, falling back to `TELEGRAM_CHAT_DEFAULT`); skips silently if no bot
+token is set. Create a bot via [@BotFather](https://t.me/BotFather), add it to each chat,
+`npm run tg:ids` to find chat ids, `npm run tg:test` to confirm.
+
+**Outbound webhook** — if `TICKET_WEBHOOK_URL` is set, `webhook.js` POSTs the same four events
+as Telegram, fire-and-forget with a 5s timeout and one retry. `TICKET_WEBHOOK_SECRET`, if set,
+goes out as an `X-Webhook-Secret` header. Example payload (`ticket_created`):
+
+```json
+{
+  "event": "ticket_created",
+  "timestamp": "2026-12-12T10:15:00.000Z",
+  "ticketId": "T-1042",
+  "store": { "storeId": "212", "name": "Clean & Press - Indiranagar", "city": "Bangalore" },
+  "team": "tech",
+  "category": "dryer_fault",
+  "priority": "medium",
+  "summary": "Dryer E4, filter cleaned but still no heat",
+  "status": "open",
+  "handoff": false,
+  "createdAt": "2026-12-12T10:15:00.000Z"
+}
+```
+
+A minimal receiver as a Google Apps Script web app, appending each event to a Sheet (create a
+tab named "Webhook Log", Extensions → Apps Script, paste this, Deploy → New deployment → Web
+app, execute as yourself, access "Anyone," put the deployment URL in `TICKET_WEBHOOK_URL`):
+
+```javascript
+function doPost(e) {
+  const data = JSON.parse(e.postData.contents);
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Webhook Log');
+  sheet.appendRow([
+    new Date(),
+    data.event,
+    data.ticketId || data.orderId || '',
+    data.store ? data.store.storeId : '',
+    data.team || '',
+    data.priority || '',
+    data.summary || '',
+    data.status || '',
+  ]);
+  return ContentService.createTextOutput('ok');
+}
+```
+
+Apps Script can't read custom headers, so this receiver can't check `X-Webhook-Secret` — leave
+it unset here, or verify a token in the JSON body instead.
+
+**Google Sheet onboarding tracker** — `onboarding.js` reads a sheet (`storeId, storeName, city,
+step, ownerTeam, status, pendingSince, notes`) as a public CSV, shared "anyone with the link can
+view." Caches 60s, falls back to the last good copy if unreachable, then to a bundled sample CSV
+if never reachable at all. Copy the sheet id and tab `gid` into `ONBOARDING_SHEET_ID` / `_GID`.
+
+## Results and metrics
+
+`npm run eval` against `scripts/eval-questions.json` (20 hand-written questions — mixed
+Hindi/Hinglish/English, across machines, chemicals, POS, and training, each with an expected doc):
+
+- **Top-1 hit rate: 20/20 (100%)**
+- **Top-3 hit rate: 20/20 (100%)**
+- **Avg search latency: ~520ms** (Gemini embedding call + local ranking against the 32-chunk KB)
+
+Honest caveat: 20 questions is a small, hand-written set, not an independently sourced
+benchmark — enough to catch an obvious retrieval regression, not a rigorous accuracy number.
+It doesn't tune itself to pass; re-run it any time.
+
+**Self-serve rate** is the share of logged interactions with outcome `self_served` (user
+confirmed the fix worked, via `log_outcome`). **Latency** is timed in the browser from detected
+end-of-speech to the agent's first audio chunk — a browser-side estimate, not a server
+round-trip — reported as avg/p90 (`web/src/lib/latency.js`, `getMetricsSummary.js`).
+
+_Open the live `/dashboard` for current self-serve rate, latency, and ticket volume — resets
+whenever the demo service restarts, since it runs on in-memory data._
 
 ## Works for any franchise
 
-Nothing in the voice pipeline or confirm-then-act logic is laundry-specific. Swapping to another
-franchise is a content change, not a code change:
+Nothing in the voice pipeline or confirm-then-act logic is laundry-specific — swapping
+franchises is a content change, not a code change:
 
 | To change | Edit this |
 |---|---|
-| Knowledge base (SOPs, manuals) | `kb/*.md` |
+| Knowledge base | `kb/*.md`, then `npm run ingest` |
 | Products / SKUs | `server/src/tools/catalog.js` |
-| Business wording the agent uses | `server/src/agent/prompt.js` |
+| Business wording | `server/src/agent/prompt.js` |
 | Store list | `server/src/db/seedData.js` |
-| HQ team names (ticket routing + Telegram) | the `team` enums in `server/src/agent/tools.js` and `server/src/tools/*.js`, plus `TELEGRAM_CHAT_<TEAM>` in `.env` |
-| Onboarding steps | the Google Sheet's own rows/columns, not code |
+| HQ team names | `team` enums in `agent/tools.js` and `tools/*.js`, plus `TELEGRAM_CHAT_<TEAM>` |
+| Onboarding steps | the Sheet's own rows/columns, not code |
 
-For example:
-
-- **QSR / cafe chain** — fryer or espresso machine faults instead of dryer/washer errors,
-  ingredient and packaging reorders instead of chemicals, same POS issue flow.
-- **Salon chain** — styling equipment faults, retail product reorders, staff training on
-  services instead of laundry SOPs.
-- **Retail / pharmacy chain** — POS/scanner faults, stock reorders (FMCG or medicines), and
-  compliance/training questions routed the same way.
+For example: a **QSR/cafe chain** (fryer/espresso faults, ingredient reorders), a **salon chain**
+(styling equipment, retail reorders, service training), or a **retail/pharmacy chain**
+(POS/scanner faults, stock reorders) — same confirm-then-act flow throughout.
 
 ## Deploy
 
-Live on Cloud Run as one service in `asia-south1`, built straight from the `Dockerfile` in
-this repo — a single Express server serves the built React app, the REST API, and the `/ws`
-WebSocket. `GEMINI_API_KEY` and `TELEGRAM_BOT_TOKEN` live in Secret Manager and are mounted as
-env vars at runtime; `DB_DRIVER=memory` on Cloud Run too, so the database auto-seeds on boot
-and resets whenever the service restarts. The service runs with min and max instances both set
-to 1 with session affinity on (state lives in that one process) and a 3600s request timeout,
-so the long-lived WebSocket connection is never cut off mid-conversation.
+Live on Cloud Run as one service in `asia-south1`, built from the `Dockerfile` — one Express
+server serves the built React app, the REST API, and `/ws`. Min and max instances both 1 with
+session affinity (voice state lives in that one process) and a 3600s timeout, so the WebSocket
+is never cut off mid-call.
 
-Deploying (or redeploying) is one command:
+`scripts/deploy.sh` enables the required GCP APIs; syncs `GEMINI_API_KEY` (required),
+`TELEGRAM_BOT_TOKEN`, and `TICKET_WEBHOOK_SECRET` (optional) into Secret Manager from your local
+`.env` — never echoed or passed as a CLI arg; forwards the rest (`MAX_SESSIONS`,
+`MAX_SESSION_MINUTES`, Telegram chat ids, the onboarding sheet id, Vertex vars,
+`TICKET_WEBHOOK_URL`) as plain env vars; and deploys. `DB_DRIVER=memory` is hardcoded for Cloud
+Run, so data auto-seeds on boot and resets on every restart. Safe to re-run any time.
 
 ```bash
 ./scripts/deploy.sh
 ```
 
-It needs `gcloud` already authenticated with a project set and billing linked. It reads your
-local `.env`, syncs `GEMINI_API_KEY`/`TELEGRAM_BOT_TOKEN` into Secret Manager, enables the
-required APIs, and deploys — safe to re-run any time, it just rolls out a new revision. It
-prints the service URL when it's done.
+Needs `gcloud` authenticated with a project set and billing linked. Local, no Docker:
+`npm run build && npm start` on any Node 22 host with the same `.env`.
 
-### Optional: Vertex AI instead of a Gemini API key
+## Roadmap
 
-Set `GOOGLE_GENAI_USE_VERTEXAI=true` plus `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` in
-`.env` to route both the Live session and embeddings through Vertex AI instead
-(`server/src/genaiClient.js`). Off by default — the Gemini API key is still the default path.
+**Near term** — knowledge capture from resolved tickets into the KB; Firestore as the default
+persistence layer; adaptive noise-floor calibration for loud stores instead of a fixed
+threshold; real order status updates (`dispatched`/`delivered`), not just `placed`.
 
-For local dev without Docker, the manual equivalent is:
+**Channels** — a WhatsApp calling channel; phone/IVR access; a mobile app.
 
-```bash
-npm run build
-npm start
-```
+**Platform** — per-store login and dashboard auth; registering this as an ADK agent in Gemini
+Enterprise; Vertex AI as the default auth path; analytics on recurring issues; more Indic
+languages beyond Hindi, Hinglish, and English.
 
-on any Node 22 host with the same `.env` variables set.
-
-## Next phase (roadmap)
-
-- A WhatsApp calling channel, so staff aren't limited to the browser mic.
-- More Indic languages beyond Hindi, Hinglish, and English.
-- Per-store login and dashboard auth, instead of picking a store from a dropdown.
-- Analytics on recurring issues, to see which fault or question keeps coming back.
-- Knowledge capture from resolved tickets, feeding fixes back into the KB.
-- More franchise-ops coverage — legal and franchise-sales questions, currently routed to a human.
+**Business** — other franchise, dealer, or field-service networks beyond laundry.
 
 ## Limitations
 
-- No auth on the dashboard or the voice UI today — store and role are picked from a dropdown.
-- Gemini Live session length is bounded by the API's own limits; reconnects stitch in recent
-  context but don't resume the exact same session.
-- Free-text item matching (`catalog.js`) is fuzzy; unusual phrasing can land on a suggestion
-  list instead of an exact match.
-- Live demo uses in-memory data, so it resets when the service restarts.
+- Live demo data is in-memory and resets on restart/redeploy.
+- No auth on the dashboard or voice UI; store and role are picked from a dropdown.
+- Language/script matching is enforced by prompt instructions, not a code-level check.
+- Noise handling uses one fixed RMS threshold, not per-environment calibration.
+- No automatic reconnect if the Gemini Live session drops mid-call.
 
 ## Project structure
 
 ```
-server/src/agent   system prompts and the Gemini tool declarations
-server/src/live    the Gemini Live session: audio in, tool calls, audio out
-server/src/tools   the 13 tool implementations (tickets, orders, onboarding, …)
-server/src/db      repository layer — memory or Firestore, same interface
-server/src/kb      embeds and searches the knowledge base
-server/src/notify  Telegram notifications
-server/src/routes  the REST API behind the dashboard
-web/src            React app: store voice UI + HQ dashboard
-kb/                sample SOP/manual markdown docs (made-up data)
-scripts/           one-off CLI tools: ingest, seed, Telegram helpers, deploy.sh
-Dockerfile         multi-stage build used for the Cloud Run deploy
+server/src/agent    system prompts and the Gemini tool declarations
+server/src/live     the Gemini Live session: audio in, tool calls, audio out, session limits
+server/src/tools    the 13 tool implementations (tickets, orders, onboarding, …)
+server/src/db       repository layer — memory or Firestore, same interface
+server/src/kb       embeds and searches the knowledge base
+server/src/notify   Telegram notifications and the outbound webhook
+server/src/routes   the REST API behind the dashboard, plus the write rate limiter
+web/src             React app: store voice UI + HQ dashboard
+kb/                 sample SOP/manual markdown docs (made-up data)
+scripts/            ingest, seed, Telegram helpers, the KB eval, deploy.sh
+Dockerfile          multi-stage build used for the Cloud Run deploy
 ```
 
 ## Note

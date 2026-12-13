@@ -14,7 +14,8 @@
     "ingest": "node scripts/ingest.js",
     "seed": "node scripts/seed.js",
     "tg:ids": "node scripts/telegram-chat-ids.js",
-    "tg:test": "node scripts/telegram-test.js"
+    "tg:test": "node scripts/telegram-test.js",
+    "eval": "node scripts/eval-kb.js"
   },
   "repository": {
     "type": "git",
