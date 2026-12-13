@@ -40,6 +40,10 @@ Open `.env` and fill in what you need. **The only variable required to run at al
 | `TELEGRAM_CHAT_DEFAULT` | Optional | Fallback chat id | Same as above |
 | `ONBOARDING_SHEET_ID` | Optional | COO onboarding tracker | The id segment in the Google Sheet's URL |
 | `ONBOARDING_SHEET_GID` | Optional, default `0` | Which tab of the sheet | The `gid=` value in the sheet tab's URL |
+| `TICKET_WEBHOOK_URL` | Optional | Enables the outbound ticket/order webhook | Your own endpoint, e.g. a Google Apps Script web app URL |
+| `TICKET_WEBHOOK_SECRET` | Optional | Shared secret sent as the `X-Webhook-Secret` header | Any random string you also check on the receiving end |
+| `MAX_SESSIONS` | Optional, default `5` | Max concurrent Gemini Live sessions server-wide | — |
+| `MAX_SESSION_MINUTES` | Optional, default `5` | Hard cap on one voice session's length | — |
 
 Start the server and the web app in two terminals:
 
@@ -68,6 +72,61 @@ Create a sheet with columns `storeId, storeName, city, step, ownerTeam, status, 
 notes`, and share it as "anyone with the link can view" — `server/src/tools/onboarding.js`
 fetches it as a public CSV. Copy the sheet id and the tab's `gid` from its URL into
 `ONBOARDING_SHEET_ID` / `ONBOARDING_SHEET_GID`.
+
+### Optional: Ticket/order webhook
+
+If `TICKET_WEBHOOK_URL` is set, Awaaz POSTs a JSON event to it whenever a ticket is created,
+a ticket's status changes, an order is placed, or a human callback is requested
+(`server/src/notify/webhook.js`) — in addition to the Telegram notification, not instead of it.
+It's fire-and-forget with a 5s timeout and one retry, so a slow or unreachable endpoint never
+delays the voice reply. If `TICKET_WEBHOOK_SECRET` is also set, it's sent as an `X-Webhook-Secret`
+header so your endpoint can verify the request came from Awaaz.
+
+Example payload (`ticket_created`):
+
+```json
+{
+  "event": "ticket_created",
+  "timestamp": "2026-12-12T10:15:00.000Z",
+  "ticketId": "T-1042",
+  "store": { "storeId": "212", "name": "QuickDry Laundry Hub", "city": "Pune" },
+  "team": "tech",
+  "category": "dryer_fault",
+  "priority": "medium",
+  "summary": "Dryer E4, filter cleaned but still no heat",
+  "status": "open",
+  "handoff": false,
+  "createdAt": "2026-12-12T10:15:00.000Z"
+}
+```
+
+A minimal receiver as a Google Apps Script web app, appending each event as a row in a Sheet
+(create a tab named "Webhook Log" first, then Extensions → Apps Script, paste this, Deploy →
+New deployment → Web app, execute as yourself, access "Anyone", and put the deployment URL in
+`TICKET_WEBHOOK_URL`):
+
+```javascript
+function doPost(e) {
+  const data = JSON.parse(e.postData.contents);
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Webhook Log');
+  sheet.appendRow([
+    new Date(),
+    data.event,
+    data.ticketId || data.orderId || '',
+    data.store ? data.store.storeId : '',
+    data.team || '',
+    data.priority || '',
+    data.summary || '',
+    data.status || '',
+  ]);
+  return ContentService.createTextOutput('ok');
+}
+```
+
+Apps Script web apps can't read custom request headers, so `doPost` above has no way to check
+`X-Webhook-Secret` — if you use Apps Script as the receiver, either leave `TICKET_WEBHOOK_SECRET`
+unset, or verify a token passed in the JSON body instead. The header check is meant for a real
+server endpoint you control.
 
 ### Optional: Firestore
 

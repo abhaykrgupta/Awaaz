@@ -1,5 +1,6 @@
 import { tickets, interactions, stores } from '../db/index.js';
 import { notifyCallbackRequested } from '../notify/telegram.js';
+import { webhookCallbackRequested } from '../notify/webhook.js';
 
 const REASONS = ['angry', 'policy', 'safety', 'unsure'];
 const TEAMS = ['tech', 'supply', 'design', 'training', 'software'];
@@ -24,7 +25,9 @@ export async function requestHumanCallback({ reason, team, summary, confirmed },
     priority: 'high',
     handoff: true,
   });
-  notifyCallbackRequested(ticket, await stores.get(storeId), reason);
+  const store = await stores.get(storeId);
+  notifyCallbackRequested(ticket, store, reason);
+  webhookCallbackRequested(ticket, store, reason);
   await interactions.log({
     storeId,
     query: summary,

@@ -218,7 +218,10 @@ export default function Store() {
           {noticeMessage && <p className="notice-banner">{noticeMessage}</p>}
 
           {latencyStats.last !== null && (
-            <span className="latency-chip">
+            <span
+              className="latency-chip"
+              title="Measured from detected end of speech (mic volume drop) to the first audio chunk of the reply — a browser-side estimate, not a server round-trip time."
+            >
               Latency {formatSeconds(latencyStats.last)} · avg {formatSeconds(latencyStats.avg)}
             </span>
           )}
