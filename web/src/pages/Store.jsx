@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { connectSocket, disconnectSocket, sendAudioChunk, sendLatency } from '../lib/socket';
 import { startMicCapture, createPlaybackQueue } from '../lib/audio';
 import { createLatencyTracker, BARGE_IN_RMS_THRESHOLD } from '../lib/latency';
@@ -16,8 +17,8 @@ const MAX_LOG_ENTRIES = 50;
 const POST_AGENT_MUTE_MS = 800;
 
 const EXAMPLE_PROMPTS = {
-  store: ['Dryer error E4 check kaise karein?', 'Bleach 10L order karna hai', 'Washer 1 leak kar raha hai'],
-  coo: ['Store 212 ka onboarding status kya hai?', 'Kitne open tech tickets hain?', 'Design team ko nudge karo'],
+  store: ['Dryer mein E4 error aa raha hai', 'Detergent aur hangers order karna hai', 'Machine se dhuan aa raha hai'],
+  coo: ['Store 460 ka status kya hai?', 'Kitne open tickets hain?', 'Self-serve rate kya hai?'],
 };
 
 // Phase shown near the mic button, derived from existing signals: socket status, whether
@@ -47,7 +48,10 @@ export default function Store() {
   const [stores, setStores] = useState([]);
   const [storeId, setStoreId] = useState('');
   const [role, setRole] = useState('store');
+  const [leaveTarget, setLeaveTarget] = useState(null);
 
+  const isConnected = status === 'connecting' || status === 'ready';
+  const navigate = useNavigate();
   const wsRef = useRef(null);
   const stopMicRef = useRef(null);
   const playbackRef = useRef(null);
@@ -101,6 +105,43 @@ export default function Store() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // While a call is active, intercept in-app navigation (the NavBar's links are plain <a>
+  // tags) so leaving /store doesn't silently drop the call — show the leave-call modal
+  // instead. Only attached while connected, so navigation is untouched the rest of the time.
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const handleClick = (event) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+
+      const link = event.target.closest('a');
+      if (!link || (link.target && link.target !== '_self')) return;
+
+      const href = link.getAttribute('href');
+      if (!href || !href.startsWith('/') || href === location.pathname) return;
+
+      event.preventDefault();
+      setLeaveTarget(href);
+    };
+
+    document.addEventListener('click', handleClick, true);
+    return () => document.removeEventListener('click', handleClick, true);
+  }, [isConnected]);
+
+  // Native browser dialog for refresh/close/back — a custom modal can't be shown for these.
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const handleBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isConnected]);
 
   const stopMic = () => {
     stopMicRef.current?.();
@@ -192,7 +233,20 @@ export default function Store() {
     wsRef.current = null;
   };
 
-  const isConnected = status === 'connecting' || status === 'ready';
+  const openTargetInNewTab = () => {
+    window.open(leaveTarget, '_blank', 'noopener');
+    setLeaveTarget(null);
+  };
+
+  const endCallAndGo = () => {
+    const target = leaveTarget;
+    setLeaveTarget(null);
+    handleDisconnect();
+    navigate(target);
+  };
+
+  const stayHere = () => setLeaveTarget(null);
+
   const phase = micPhase({ status, agentSpeaking, thinking, micSpeaking });
 
   return (
@@ -227,8 +281,17 @@ export default function Store() {
           )}
 
           {!isConnected && messages.length === 0 && (
-            <div className="try-saying">
-              <p className="try-saying-label">Try saying</p>
+            <div className="how-to-use">
+              <p className="how-to-use-label">How to use</p>
+              <ul className="how-to-use-list">
+                <li className="how-to-use-item">Use headphones for the best experience and allow mic access.</li>
+                <li className="how-to-use-item">Tap the mic once — then just talk naturally. Tap again to end.</li>
+                <li className="how-to-use-item">You can interrupt Awaaz anytime by speaking.</li>
+                <li className="how-to-use-item">Actions (tickets, orders) happen only after you say "haan" / "yes".</li>
+                <li className="how-to-use-item">Watch tickets appear live on the Dashboard (open it in a new tab).</li>
+              </ul>
+
+              <p className="try-saying-label">Try saying:</p>
               <ul className="try-saying-list">
                 {EXAMPLE_PROMPTS[role].map((example) => (
                   <li key={example} className="try-saying-item">
@@ -245,6 +308,34 @@ export default function Store() {
           <DebugPanel debug={debug} onToggle={setDebug} log={log} />
         </section>
       </div>
+
+      {leaveTarget && (
+        <div className="modal-overlay" role="presentation" onClick={stayHere}>
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="leave-call-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="leave-call-title" className="modal-title">
+              A call is in progress
+            </h2>
+            <p className="modal-text">Leaving this page will end the call.</p>
+            <div className="modal-actions">
+              <button type="button" className="small-button modal-button" onClick={openTargetInNewTab}>
+                Open dashboard in new tab
+              </button>
+              <button type="button" className="small-button modal-button modal-button--danger" onClick={endCallAndGo}>
+                End call &amp; go
+              </button>
+              <button type="button" className="small-button modal-button modal-button--primary" onClick={stayHere}>
+                Stay here
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
